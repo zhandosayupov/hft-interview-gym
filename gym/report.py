@@ -3,12 +3,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
 from .metrics import analyze_transcript
-from .session import list_sessions, load_state, save_state
+from .session import (TRACKS, broken_sessions, list_sessions, load_state, set_status,
+                      solution_digest)
 from .workspace import Workspace
 
 TECH_DIMENSIONS = ("correctness", "complexity_analysis", "cpp_knowledge", "memory_management",
@@ -17,6 +19,8 @@ COMM_DIMENSIONS = ("clarity", "structure", "vocabulary", "grammar", "conciseness
                    "tradeoff_explanation")
 VERDICTS = ("strong_no_hire", "no_hire", "lean_no_hire", "lean_hire", "hire", "strong_hire")
 SCORE_MIN, SCORE_MAX = 1, 10
+HIRE_BAR = 6.0       # technical mean below this cannot be a hire (docs/interviewer.md)
+MIN_REWRITES = 3
 
 
 @dataclass
@@ -69,19 +73,31 @@ def validate_report(r: Report) -> Report:
             raise ValueError(f"weakness tags must be kebab-case: {tag!r}")
     if not r.approach.strip():
         raise ValueError("approach must not be empty")
+    mean = mean_score(r.technical)
+    if mean is not None and mean < HIRE_BAR and r.verdict in {"lean_hire", "hire", "strong_hire"}:
+        raise ValueError(f"verdict {r.verdict!r} contradicts technical mean {mean} "
+                         f"(< {HIRE_BAR}): at most 'lean_no_hire'")
     return r
 
 
 def save_transcript(ws: Workspace, session_id: str, candidate_answers: list[str],
-                    interviewer_questions: list[str] | None = None) -> dict:
+                    interviewer_questions: list[str] | None = None,
+                    append: bool = False) -> dict:
+    """Replace the transcript, or add to it with append=True (save phase by phase)."""
+    if not any(a.strip() for a in candidate_answers):
+        raise ValueError("candidate_answers is empty: pass the candidate's turns verbatim")
     sdir = ws.session_dir(session_id)
+    path = sdir / "transcript.json"
+    if append and path.is_file():
+        old = json.loads(path.read_text(encoding="utf-8"))
+        candidate_answers = old["candidate_answers"] + candidate_answers
+        interviewer_questions = old["interviewer_questions"] + (interviewer_questions or [])
     data = {
         "saved_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "candidate_answers": candidate_answers,
         "interviewer_questions": interviewer_questions or [],
     }
-    (sdir / "transcript.json").write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n",
-                                          encoding="utf-8")
+    path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     metrics = analyze_transcript(candidate_answers).to_dict()
     (sdir / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n", encoding="utf-8")
     return metrics
@@ -97,10 +113,39 @@ def solution_fingerprint(ws: Workspace, session_id: str) -> dict[str, str]:
     return out
 
 
+def _plain(text: str) -> str:
+    return " ".join(re.findall(r"\w+", text.lower().replace("’", "'")))
+
+
+def report_warnings(ws: Workspace, session_id: str, report: Report) -> list[str]:
+    """Checks that a report rests on evidence. They warn; the report is still saved."""
+    out = []
+    path = ws.session_dir(session_id) / "transcript.json"
+    if not path.is_file():
+        out.append("no transcript saved: communication scores have no recorded evidence")
+    else:
+        said = _plain(" ".join(json.loads(path.read_text(encoding="utf-8"))["candidate_answers"]))
+        for i, r in enumerate(report.rewrites, 1):
+            # "..." may join quoted fragments; each fragment must have been said.
+            parts = [_plain(x) for x in re.split(r"\.\.\.|…", r.weak)]
+            if not all(p in said for p in parts if p):
+                out.append(f"rewrite {i}: the 'weak' text is not a quote from the transcript")
+    if len(report.rewrites) < MIN_REWRITES:
+        out.append(f"only {len(report.rewrites)} rewrites; the protocol asks for {MIN_REWRITES}")
+    state = load_state(ws, session_id)
+    if state.track != "system-design":
+        if not state.builds:
+            out.append("no build recorded: correctness was not checked by a run")
+        elif state.builds[-1].get("solution_sha") != solution_digest(ws, session_id):
+            out.append("solution/ changed after the last recorded build: run build_and_test again")
+    return out
+
+
 def save_report(ws: Workspace, session_id: str, report: Report) -> dict:
     validate_report(report)
     sdir = ws.session_dir(session_id)
     state = load_state(ws, session_id)
+    warnings = report_warnings(ws, session_id, report)
     metrics_path = sdir / "metrics.json"
     metrics = json.loads(metrics_path.read_text()) if metrics_path.is_file() else None
     data = {
@@ -125,12 +170,12 @@ def save_report(ws: Workspace, session_id: str, report: Report) -> dict:
         "last_build": state.builds[-1] if state.builds else None,
         "solution_files": solution_fingerprint(ws, session_id),
         "transcript_metrics": _metrics_summary(metrics),
+        "warnings": warnings,
     }
     (sdir / "report.json").write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n",
                                       encoding="utf-8")
     (sdir / "report.md").write_text(render_markdown(data), encoding="utf-8")
-    state.status = "done"
-    save_state(ws, state)
+    set_status(ws, session_id, "done")
     return data
 
 
@@ -190,6 +235,8 @@ def render_markdown(d: dict) -> str:
                      f"{lb['sanitizer_reports']}")
     else:
         lines.append("- No build recorded.")
+    if d.get("warnings"):
+        lines += ["", "## Evidence gaps", *[f"- {w}" for w in d["warnings"]]]
     lines += ["", "## Strengths", *[f"- {s}" for s in d["strengths"]], "",
               "## Weaknesses", *[f"- `{t}`" for t in d["weaknesses"]],
               *[f"- {n}" for n in d["weakness_notes"]], "",
@@ -221,11 +268,15 @@ def history(ws: Workspace) -> dict:
             "communication_mean": r["communication_mean"],
             "filled_per_100w": tm.get("filled_per_100w"),
         })
+    done = Counter(r["track"] for r in rows if r.get("verdict"))
     return {
         "sessions": rows,
+        "unfinished": [r["session_id"] for r in rows if not r.get("verdict")],
+        "broken": broken_sessions(ws),
+        "least_practised_tracks": sorted(TRACKS, key=lambda t: done[t])[:3],
         "recurring_weaknesses": [(t, n) for t, n in tags.most_common() if n >= 2],
         "all_weaknesses": tags.most_common(),
-        "tracks_done": dict(Counter(r.get("track") for r in rows if r.get("verdict"))),
+        "tracks_done": dict(done),
     }
 
 

@@ -52,3 +52,29 @@ def test_bad_preset(ws, session_id):
     import pytest
     with pytest.raises(ValueError):
         build.build_and_test(ws, session_id, "msan")
+
+
+def test_failed_tests_and_error_lines():
+    out = ("50% tests passed, 2 tests failed out of 4\n\nThe following tests FAILED:\n"
+           "\t  2 - Add.Negative (Failed)\n\t  3 - Queue/0.Typed<int> (Timeout)\nErrors while running CTest\n")
+    assert build.failed_tests(out) == ["Add.Negative (Failed)", "Queue/0.Typed<int> (Timeout)"]
+    assert build.failed_tests("100% tests passed, 0 tests failed out of 2") == []
+    log = "/s/a.hpp:3:5: error: expected\n/s/a.hpp:4:1: warning: w\n/s/b.hpp:1:10: fatal error: x.h\n"
+    assert build.error_lines(log) == ["/s/a.hpp:3:5: error: expected", "/s/b.hpp:1:10: fatal error: x.h"]
+
+
+def test_digest_is_small_when_green_and_keeps_only_the_failing_log():
+    ok = build.StepResult("build", ["cmake"], 0, 1.0, "noise" * 1000)
+    s = build.RunSummary("s", "asan", ok=True, steps=[ok], tests_passed=2, tests_total=2)
+    assert "output_tail" not in s.digest() and len(str(s.digest())) < 1000
+    bad = build.StepResult("test", ["ctest"], 8, 1.0, "why it failed")
+    d = build.RunSummary("s", "asan", ok=False, steps=[ok, bad]).digest()
+    assert d["failed_step"] == "test" and d["output_tail"] == "why it failed"
+
+
+def test_second_build_is_refused_while_one_runs(ws, session_id):
+    import pytest
+    from gym.session import session_lock
+    with session_lock(ws, session_id, "build"):
+        with pytest.raises(build.BuildBusy, match="already running"):
+            build.build_and_test(ws, session_id)

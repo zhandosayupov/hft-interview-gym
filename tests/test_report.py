@@ -56,6 +56,42 @@ def test_save_transcript_and_report(ws, session_id):
     assert session.load_state(ws, session_id).status == "done"
 
 
+def test_append_transcript(ws, session_id):
+    report.save_transcript(ws, session_id, ["Um, hello."], ["Who are you?"])
+    m = report.save_transcript(ws, session_id, ["A heap."], append=True)
+    assert m["answers"] == 2 and m["filled_pauses_total"] == 1
+    data = json.loads((ws.session_dir(session_id) / "transcript.json").read_text())
+    assert data["candidate_answers"] == ["Um, hello.", "A heap."]
+    assert report.save_transcript(ws, session_id, ["Only this."])["answers"] == 1
+    with pytest.raises(ValueError, match="empty"):
+        report.save_transcript(ws, session_id, ["  "])
+
+
+def test_low_score_cannot_be_a_hire():
+    low = {**TECH, "correctness": 1, "edge_cases": 1}
+    with pytest.raises(ValueError, match="contradicts"):
+        report.validate_report(make_report(technical=low, verdict="lean_hire"))
+    report.validate_report(make_report(technical=low, verdict="lean_no_hire"))
+
+
+def test_report_warns_about_missing_evidence(ws, session_id):
+    w = report.save_report(ws, session_id, make_report())["warnings"]
+    assert any("no transcript" in x for x in w) and any("no build" in x for x in w)
+    assert "Evidence gaps" in (ws.session_dir(session_id) / "report.md").read_text()
+
+    report.save_transcript(ws, session_id, ["Uh, I think maybe a heap works here."])
+    session.update_state(ws, session_id, lambda s: s.builds.append(
+        {"preset": "asan", "ok": True, "tests_passed": 1, "tests_total": 1,
+         "sanitizer_reports": 0, "solution_sha": session.solution_digest(ws, session_id)}))
+    real = report.Rewrite("uh I think... a heap works", "Heap: O(n log K).")
+    assert report.save_report(ws, session_id, make_report(rewrites=[real] * 3))["warnings"] == []
+
+    made_up = report.Rewrite("I would use a treap", "x")
+    (ws.session_dir(session_id) / "solution" / "solution.hpp").write_text("int x;")
+    w = report.save_report(ws, session_id, make_report(rewrites=[real, real, made_up]))["warnings"]
+    assert len(w) == 2 and "rewrite 3" in w[0] and "changed after" in w[1]
+
+
 def test_report_without_transcript_or_build(ws, session_id):
     d = report.save_report(ws, session_id, make_report(rewrites=[]))
     assert d["transcript_metrics"] is None and d["last_build"] is None
@@ -75,5 +111,7 @@ def test_history_recurring_weaknesses(ws):
     h = report.history(ws)
     assert h["recurring_weaknesses"] == [("filler-words", 2)]
     assert len(h["sessions"]) == 4 and h["tracks_done"] == {"dsa": 3}
+    assert len(h["unfinished"]) == 1 and h["unfinished"][0].endswith("-open")
+    assert "dsa" not in h["least_practised_tracks"] and h["broken"] == {}
     md = report.render_history_markdown(h)
     assert "filler-words` × 2" in md and "(setup)" in md

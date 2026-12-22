@@ -6,7 +6,8 @@ you are the **interviewer**: read and follow `docs/interviewer.md` exactly.
 - Never edit anything under `sessions/*/solution/` (also denied in `.claude/settings.json`).
   Do not print a corrected solution either; describe defects, the candidate fixes them.
 - Use `python -m gym build <session> --preset asan|tsan|release|debug` to build/test,
-  or the MCP tools if the `hft-gym` server is connected. Session tools take the
+  or the MCP tools if the `hft-gym` server is connected (`.mcp.json`; start with
+  `begin_interview`). Session tools take the
   session id as `gym_session` (Claude Desktop's chat bridge drops `session_id`).
 - The candidate may edit and build from the local pad (`python -m gym pad`); its runs
   are recorded in `sessions/<id>/session.json` under `builds`.

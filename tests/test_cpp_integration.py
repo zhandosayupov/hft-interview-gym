@@ -129,3 +129,26 @@ def test_solution_cpp_builds_static_lib(ws):
         '#include "solution.hpp"\nint add(int a, int b) { return a + b; }\n')
     s = build.build_and_test(ws, sid, "asan")
     assert s.ok, [st.output_tail for st in s.steps]
+
+
+def test_failed_run_digest_names_the_test(ws):
+    sid = _session(ws, "digest", "#pragma once\ninline int add(int a, int b) { return a - b; }\n")
+    d = build.build_and_test(ws, sid, "debug").digest()
+    assert d["failed_tests"] == ["Add.Basic (Failed)", "Add.Negative (Failed)"]
+    assert "Expected equality" in d["output_tail"] and d["first_errors"] == []
+
+
+def test_verify_scaffold_proves_tests_and_leaves_no_trace(ws):
+    sid = _session(ws, "verify", "#pragma once\n")
+    good = "#pragma once\ninline int add(int a, int b) { return a + b; }  // REFERENCE\n"
+    before = (ws.session_dir(sid) / "solution" / "solution.hpp").read_text()
+    assert build.verify_scaffold(ws, sid, good)["ok"]
+    check = session.load_state(ws, sid).scaffold_check
+    assert check["ok"] and check["tests_sha"] == session.tests_digest(ws, sid)
+    assert (ws.session_dir(sid) / "solution" / "solution.hpp").read_text() == before
+    assert not [p for p in ws.root.rglob("*") if p.is_file() and b"REFERENCE" in p.read_bytes()]
+
+    d = build.verify_scaffold(ws, sid, good.replace("a + b", "a - b"))
+    assert not d["ok"] and d["failed_tests"]
+    assert session.load_state(ws, sid).scaffold_check["ok"] is False
+    assert session.load_state(ws, sid).builds == []

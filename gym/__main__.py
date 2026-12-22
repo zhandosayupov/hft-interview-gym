@@ -1,13 +1,29 @@
-"""Command-line helpers: python -m gym {build,history,sessions,metrics,serve,pad}."""
+"""Command-line helpers: python -m gym {doctor,pad,build,history,sessions,calls,instructions,metrics,serve}."""
 from __future__ import annotations
 
 import argparse
 import json
 import sys
 
-from . import build, report, session
+from . import build, calllog, report, session, tools
 from .metrics import analyze_transcript
 from .workspace import Workspace
+
+
+DESKTOP_PREFIX = "mcp__remote-devices__hft-gym__"
+
+
+def desktop_instructions() -> str:
+    """Project instructions for the Claude Desktop Chat tab. Tools are deferred there and
+    keyword search can miss them, so the text selects them by exact name."""
+    names = ",".join(DESKTOP_PREFIX + f.__name__ for f in tools.ALL_TOOLS)
+    return f"""You are the interviewer in my HFT mock interview.
+At the start of every chat, load the hft-gym tools by EXACT name (keyword
+search does not find them):
+select:{names}
+Then call begin_interview and follow the guide it returns exactly.
+Never say the tools are unavailable before trying this exact select.
+Speak English. Never write or dictate my solution."""
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -16,6 +32,11 @@ def main(argv: list[str] | None = None) -> int:
     b = sub.add_parser("build", help="configure+build+test a session")
     b.add_argument("session", nargs="?", help="session id (default: latest)")
     b.add_argument("--preset", default="asan", choices=build.PRESETS)
+    dr = sub.add_parser("doctor", help="check server, launch commands, config and toolchain")
+    dr.add_argument("--skip-build", action="store_true", help="skip the smoke builds")
+    ca = sub.add_parser("calls", help="last MCP tool calls that reached the server")
+    ca.add_argument("-n", type=int, default=20)
+    sub.add_parser("instructions", help="print the Claude Desktop project instructions")
     sub.add_parser("history", help="print progress table")
     sub.add_parser("sessions", help="list sessions")
     m = sub.add_parser("metrics", help="filler metrics for a text file, one answer per paragraph")
@@ -33,6 +54,16 @@ def main(argv: list[str] | None = None) -> int:
     if a.cmd == "serve":
         from .server import main as serve
         serve()
+        return 0
+    if a.cmd == "doctor":
+        from .doctor import run
+        return run(ws, a.skip_build)
+    if a.cmd == "calls":
+        for c in calllog.tail(ws.root, a.n):
+            print(f"{c['at']}  {c['ms']:>7} ms  {c['tool']:<22} {c['error'] or 'ok'}")
+        return 0
+    if a.cmd == "instructions":
+        print(desktop_instructions())
         return 0
     if a.cmd == "pad":
         from .pad import serve as serve_pad
@@ -57,7 +88,11 @@ def main(argv: list[str] | None = None) -> int:
         if not sid:
             print("no sessions", file=sys.stderr)
             return 2
-        s = build.build_and_test(ws, sid, a.preset)
+        try:
+            s = build.build_and_test(ws, sid, a.preset)
+        except build.BuildBusy as e:
+            print(e, file=sys.stderr)
+            return 3
         for st in s.steps:
             print(f"== {st.step}: rc={st.returncode} {st.duration_s}s")
             if not st.ok:

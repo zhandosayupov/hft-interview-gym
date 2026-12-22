@@ -14,6 +14,10 @@ What Claude can and cannot do here, with sources and our own test results:
 
 ## How a session runs
 
+Two ways to run it; both use the same MCP server, protocol and session files.
+
+### Option A: Claude Desktop, Chat tab (tested)
+
 Tested on Windows 10 + inbox WSL2 + Claude Desktop (Microsoft Store), 2026-11-19.
 The hft-gym tools work in Claude Desktop **text** chat but are usually **not
 available in voice mode** ([anthropics/claude-ai-mcp#661](https://github.com/anthropics/claude-ai-mcp/issues/661)),
@@ -31,6 +35,21 @@ so a session is a hybrid inside one project chat:
 The interviewer protocol ([`docs/interviewer.md`](docs/interviewer.md)) tells
 Claude when to ask you to switch modes.
 
+### Option B: Claude Code voice call (new, not yet tested here)
+
+Since 2026-12-15 Claude Code has two-way voice calls in Desktop and on the web (beta,
+[changelog](https://claude.com/changelog/voice-conversations-in-claude-code)). The call
+passes your requests to the session, so the whole interview could stay in voice.
+The docs do not say whether calls work in a **WSL** session. Five-minute test:
+
+1. Update Claude Desktop → **Code** tab → new session → WSL → this folder.
+2. Approve the `hft-gym` server when asked (it comes from `.mcp.json`).
+3. Press **Talk to Claude** and say: "Do the gym health check, then run the build for
+   the latest session."
+4. In WSL run `python -m gym calls`. If `gym_ping` and `build_and_test` are listed, use
+   this option. If only the MCP server is missing, Claude Code can still run
+   `python -m gym build` itself. If there is no call button, use option A.
+
 ## Architecture
 
 ```
@@ -39,8 +58,8 @@ Windows                                    WSL2 Ubuntu (~/projects/hft-interview
 │ Claude Desktop, Chat tab     │──wsl.exe──│ gym.server (MCP, Python)                │
 │  project "HFT Interview"     │           │  ├ start_session / write_scaffold_file  │
 │  text: tools · voice: talk   │           │  │   (problem.md, tests/, bench/ only)   │
-└──────────────────────────────┘           │  ├ read_file / list_files / git_diff    │
-┌──────────────────────────────┐   HTTP    │  ├ build_and_test / run_benchmark       │
+└──────────────────────────────┘           │  ├ session_snapshot / read_file         │
+┌──────────────────────────────┐   HTTP    │  ├ build_and_test / verify_scaffold     │
 │ Browser: localhost:8765      │──────────▶│ gym pad (candidate editor)              │
 │  problem · editor · Build    │           │  └ writes solution/** only              │
 └──────────────────────────────┘           │ save_transcript → metrics.json          │
@@ -50,14 +69,14 @@ Windows                                    WSL2 Ubuntu (~/projects/hft-interview
 ```
 
 Why this shape:
-- Two-way voice exists only in the Claude **chat** (Desktop/web/mobile), not in
-  Cowork or Claude Code (they have dictation only).
+- It works the same from the Chat tab and from Claude Code (`.mcp.json`), so the
+  voice feature that works best can change without changing the gym.
 - A local MCP server gives the chat file, git and build access, and lets the
   code itself enforce "the interviewer cannot touch `solution/`".
 - The pad gives you a Build & Test button, so builds don't need the tools that
   voice mode lacks. Every run lands in `session.json`, where the interviewer reads it.
 - Computer use is not used: files + `git diff` + compiler output are more
-  reliable than screenshots, and it isn't available in voice mode.
+  reliable than screenshots, and nothing here needs it.
 
 ## Repository layout
 
@@ -68,11 +87,13 @@ Why this shape:
 | `cmake/GymSession.cmake` | Shared flags: C++23, warnings, asan/tsan/release/debug, GoogleTest, Google Benchmark |
 | `template/session/` | Copied for each session: `CMakeLists.txt`, `CMakePresets.json`, `solution/`, `tests/`, `bench/` |
 | `sessions/<date>-<slug>/` | One interview: `problem.md`, your `solution/`, tests, `session.json`, `transcript.json`, `metrics.json`, `report.md/json` |
-| `docs/interviewer.md` | Interviewer protocol, rubric, weakness tags, problem pool (served by `get_interviewer_guide`) |
+| `docs/interviewer.md` | Interviewer protocol, rubric, weakness tags, problem pool (served by `begin_interview`) |
 | `docs/capabilities.md` | What Claude can/can't do here; Stage 0 results |
 | `.claude/settings.json`, `CLAUDE.md` | Rules for Claude Code in this repo (edits to `solution/` denied) |
-| `scripts/` | `setup-wsl.sh`, `check-env.sh`, `print-desktop-config.sh` |
-| `tests/` | 100 pytest tests incl. real CMake/Ninja builds under GCC and Clang |
+| `.mcp.json` | Starts the MCP server for Claude Code through `scripts/run-server.sh` |
+| `.gym/calls.jsonl` | Local log of MCP calls: tool, time, error; never arguments (gitignored) |
+| `scripts/` | `setup-wsl.sh`, `check-env.sh`, `print-desktop-config.sh`, `run-server.sh` |
+| `tests/` | pytest suite incl. real CMake/Ninja builds under GCC and Clang |
 
 ## Setup (Windows 10/11 + WSL2)
 
@@ -89,7 +110,7 @@ hour-long sessions need a paid plan (Pro is enough; Max if you hit limits).
    ```bash
    mkdir -p ~/projects && cd ~/projects && git clone https://github.com/zhandosayupov/hft-interview-gym && cd hft-interview-gym
    ```
-3. **Install** (apt toolchain, venv, test suite; ends with `100 passed` and `Done.`):
+3. **Install** (apt toolchain, venv, test suite; ends with `passed` and `Done.`):
    ```bash
    bash scripts/setup-wsl.sh
    ```
@@ -109,23 +130,19 @@ hour-long sessions need a paid plan (Pro is enough; Max if you hit limits).
    - Microsoft Store: `%LOCALAPPDATA%\Packages\AnthropicPBC.Claude_*\LocalCache\Roaming\Claude\claude_desktop_config.json`
 
    Then **fully quit** Claude Desktop (tray icon → Quit) and start it again.
-   To check the server the way Desktop starts it, run in PowerShell:
-   ```powershell
-   wsl.exe -d Ubuntu --exec /home/<you>/projects/hft-interview-gym/.venv/bin/python -c "import gym.server; print('ok')"
+   Then check the whole chain (server, `wsl.exe` launch, Desktop config, ASan and TSan
+   builds). It changes nothing in the repo or on Windows:
+   ```bash
+   .venv/bin/python -m gym doctor
    ```
-6. **Claude Desktop → Chat → Projects → New project "HFT Interview"**, with these
-   project instructions (in chat the tools are *deferred*; a keyword search for
-   "hft-gym" can miss them, an exact-name select works):
-   ```text
-   You are the interviewer in my HFT mock interview.
-   At the start of every chat, load the hft-gym tools by EXACT name (keyword
-   search does not find them):
-   select:mcp__remote-devices__hft-gym__gym_ping,mcp__remote-devices__hft-gym__get_interviewer_guide,mcp__remote-devices__hft-gym__start_session,mcp__remote-devices__hft-gym__set_session_status,mcp__remote-devices__hft-gym__write_scaffold_file,mcp__remote-devices__hft-gym__read_file,mcp__remote-devices__hft-gym__list_files,mcp__remote-devices__hft-gym__git_diff,mcp__remote-devices__hft-gym__build_and_test,mcp__remote-devices__hft-gym__run_benchmark,mcp__remote-devices__hft-gym__save_transcript,mcp__remote-devices__hft-gym__save_report,mcp__remote-devices__hft-gym__progress_history
-   Then call get_interviewer_guide and follow it exactly.
-   Never say the tools are unavailable before trying this exact select.
-   Speak English. Never write or dictate my solution.
+6. **Claude Desktop → Chat → Projects → New project "HFT Interview"**. Paste as project
+   instructions what this prints (in chat the tools are *deferred*, a keyword search can
+   miss them, so the text selects them by exact name):
+   ```bash
+   .venv/bin/python -m gym instructions
    ```
    Turn off unrelated connectors in this project so the interviewer stays on task.
+   **After an update that adds tools (such as v0.3), paste the instructions again.**
 7. **Optional: VS Code.** Install the **WSL** extension, run
    `code ~/projects/hft-interview-gym` from Ubuntu, then add **clangd** and
    **CMake Tools** in the WSL remote. Each session has its own `CMakePresets.json`
@@ -175,10 +192,12 @@ edit in VS Code, press **Reload** in the pad first.
 
 | Symptom | Cause / fix |
 |---|---|
-| Chat says the hft-gym tools are unavailable | They are deferred. Ask it to load them with the exact `select:` line from step 6. Check it is a chat **inside the project**, in the **Chat** tab (not Cowork). |
+| Chat says the hft-gym tools are unavailable | They are deferred. Ask it to load them with the exact `select:` line printed by `python -m gym instructions`. Check it is a chat **inside the project**, in the **Chat** tab (not Cowork). |
 | Voice mode has no tools | Known Desktop bug ([#661](https://github.com/anthropics/claude-ai-mcp/issues/661)). Use the hybrid flow and the pad. |
+| Anything else, or after an update | `python -m gym doctor` names the broken link. |
+| "a build … is already running" | The pad and Claude share one build directory. Wait for the first build. |
 | `session_id: Field required` | Old server. Session tools take `gym_session` (the chat bridge drops `session_id`). Pull, then fully quit and restart Desktop. |
-| `mcp-server-hft-gym.log` shows no `tools/call` | Desktop does not log chat-originated calls there. To prove a call happened, watch the server process (`/proc/<pid>/io` write counter) or have Claude `read_file` a file with a random token. |
+| `mcp-server-hft-gym.log` shows no `tools/call` | Desktop does not log chat-originated calls there. Run `python -m gym calls`: every call that reached the server is there. |
 | Logs location | Standard install: `%APPDATA%\Claude\logs\`; Store: `%LOCALAPPDATA%\Packages\AnthropicPBC.Claude_*\LocalCache\Local\Claude\logs\` (`main.log`, `mcp.log`, `mcp-server-hft-gym.log`). |
 | Pad page doesn't open from Windows | Check `curl http://localhost:8765/api/sessions` in PowerShell. If localhost isn't forwarded, run `python -m gym pad --host 0.0.0.0 --allow-host <WSL IP>` and open `http://<WSL IP>:8765`. |
 
@@ -198,6 +217,8 @@ python -m gym sessions          # list sessions
 python -m gym pad               # CoderPad-style editor + Build & Test on http://127.0.0.1:8765
 python -m gym build             # build + test latest session (asan)
 python -m gym build <id> --preset tsan
+python -m gym doctor            # check the whole chain (~30 s, --skip-build for ~3 s)
+python -m gym calls             # MCP calls that reached the server
 python -m gym history           # progress table + recurring weaknesses
 python -m pytest -q             # gym self-tests (add -m "not cpp" for the fast subset)
 ```
@@ -209,6 +230,10 @@ python -m pytest -q             # gym self-tests (add -m "not cpp" for the fast 
   `notes.md`, `tests/**`, `bench/**`; no overwrite without `overwrite=true`; no
   delete/commit/push tools; git access is `status/diff/log` only; build/test steps
   have timeouts that kill the whole process group (deadlocked tests can't hang the session).
+- `read_file` / `list_files` refuse `.git`, `.venv` and `.gym`.
+- `verify_scaffold` needs a reference solution from Claude. It is built in a temporary
+  directory and never saved, but Claude's app can show tool arguments: **do not expand
+  that tool call** or you will see a solution.
 - The pad is the candidate's editor: it writes only `solution/**` C++ sources and is
   never exposed through MCP; it is local-only (see above).
 - Claude Code fallback: `Edit` deny rules cover Claude's file tools and recognised

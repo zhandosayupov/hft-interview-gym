@@ -1,4 +1,4 @@
-# Claude capabilities relevant to this project (checked 2026-11-18)
+# Claude capabilities relevant to this project (checked 2026-12-22)
 
 Legend: **V** = verified in official Anthropic docs, **N** = news/third-party only,
 **U** = unknown / not documented — must be tested on your machine (Stage 0),
@@ -12,22 +12,29 @@ Legend: **V** = verified in official Anthropic docs, **N** = news/third-party on
 | 4 | Voice transcript saved as text in chat history; audio not kept | V | support article |
 | 5 | Connected tools (connectors: Gmail, Calendar, Slack…) work in voice mode "the same way as in text chat"; paid plans choose model (Sonnet/Opus); Fable not available in voice | V | support article |
 | 6 | **Local MCP servers (claude_desktop_config.json) callable from voice mode** | **T** | Not documented by Anthropic. Stage 0 on 2026-11-19: works in **text chat**; **unreliable in voice mode** (later voice calls had no hft-gym tools) — see "Stage 0 results". |
-| 7 | **"In Claude Cowork and Claude Code, dictation is available but voice mode isn't."** | V | support article. ⇒ No two-way voice inside Cowork or the Code tab. |
+| 7 | **Two-way voice calls in Claude Code**, web and Desktop (Code tab), beta since 2026-12-15, Pro/Max/Ultra/Team: "Voice works in cloud and local sessions"; "Claude answers out loud and passes your requests to the session. Answer permission prompts and plan approvals on screen." Cowork still has dictation only | V | [changelog](https://claude.com/changelog/voice-conversations-in-claude-code), [desktop docs](https://code.claude.com/docs/en/desktop.md#talk-to-claude-in-a-voice-call) |
+| 7a | Voice call inside a **WSL** session; whether the transcript of a call stays in the session; call length and language limits | **U** | none of these is mentioned in the docs above or in the WSL page |
 | 8 | Claude Code CLI `/voice`: speech-to-text only (no spoken replies), hold-Space or tap mode, 20 languages, claude.ai login required, local mic required, not in SSH/cloud sessions; in WSL needs WSLg (+ `sox libsox-fmt-pulse` if audio fails) | V | [code.claude.com/docs/en/voice-dictation](https://code.claude.com/docs/en/voice-dictation) |
-| 9 | Claude Code Desktop (Code tab) can run a session inside WSL 2; use it when the repo lives in the distro FS. Plugins unavailable in WSL sessions | V | [code.claude.com/docs/en/desktop-wsl](https://code.claude.com/docs/en/desktop-wsl.md) |
+| 9 | Claude Code Desktop (Code tab) can run a session inside WSL 2; use it when the repo lives in the distro FS. Plugins unavailable in WSL sessions; the page does not say whether `.mcp.json` servers load there | V | [code.claude.com/docs/en/desktop-wsl](https://code.claude.com/docs/en/desktop-wsl.md) |
 | 10 | Computer use: research preview on macOS & Windows Desktop, **Pro/Max/Ultra only** (not Team/Enterprise); enabled in Settings; CLI computer use is macOS-only | V | [Cowork computer use](https://support.claude.com/en/articles/14128542-let-claude-use-your-computer-in-cowork), [desktop docs](https://code.claude.com/docs/en/desktop) |
 | 11 | Cowork: paid plans (Pro, Max, Ultra, Team, Enterprise); reads/writes only folders you connect; tasks run in an isolated cloud environment, reaching local files via the Desktop app | V | [Get started with Cowork](https://support.claude.com/en/articles/13345190-get-started-with-cowork) |
 | 12 | Voice usage counts toward normal plan limits; no documented session-length cap | V | support article |
+| 13 | Claude Code reads project MCP servers from `.mcp.json`, asks for approval once, and moves calls longer than two minutes to the background | V | [MCP docs](https://code.claude.com/docs/en/mcp.md) |
+| 14 | Voice mode in the Chat tab dropping MCP calls ([#661](https://github.com/anthropics/claude-ai-mcp/issues/661)) | V | still open on 2026-12-22, no fix or workaround posted |
 
 ## Conclusion
 
-A single Claude session that has **two-way voice + Claude Code/Cowork + computer
-use** does not exist today (row 7). The only candidate for "voice + workspace
-awareness in one window" is: **Desktop chat in voice mode + a local MCP server**
-that exposes the workspace (rows 1, 5, 6). Row 6 is undocumented, so it is the
-first thing to test. Computer use is not needed: source files, `git diff` and
+Since 2026-12-15 there are two candidates for "voice + workspace in one window":
+
+1. **Claude Code Desktop voice call** in a session on this repo (row 7). Documented to
+   pass spoken requests to the session, so tools should work. Unverified for a repo in
+   WSL (row 7a): test it first, see README "Option B".
+2. **Desktop Chat + local MCP server** (rows 1, 5, 6), tested: tools work in text, not
+   reliably in voice. This is the proven fallback, run as a hybrid.
+
+Computer use is not needed: source files, `git diff` and
 compiler/test output give the interviewer strictly better information than
-screenshots, and computer use is not available inside voice mode anyway.
+screenshots, and computer use is not needed in either option.
 
 ## Measurement limits (be honest about these)
 
@@ -54,7 +61,7 @@ and logs are in `...\LocalCache\Local\Claude\logs\` (not `%APPDATA%\Claude`).
 
 | Test | Result | Evidence |
 |---|---|---|
-| (a) text chat calls a tool | **pass** | `read_file` on a file holding a random 24-hex nonce returned the exact nonce; the server process read the file at that moment. hft-gym is **not** listed in the chat's "+" menu, but the model sees all 15 tools. |
+| (a) text chat calls a tool | **pass** | `read_file` on a file holding a random 24-hex nonce returned the exact nonce; the server process read the file at that moment. hft-gym is **not** listed in the chat's "+" menu, but the model sees all 15 tools (v0.2). |
 | (b) voice mode calls a tool | **unreliable** | One request reached the server at 12:55 during a test believed to be voice mode (its write counter grew), but the mode was not confirmed — it may have been dictation. Later voice calls in the project repeatedly said the hft-gym tools were not offered, while text chats in the same project had them. The first try also failed on speech-to-text ("gym ping" → "Jim Pink"). |
 | (c) fillers in transcript | **partly dropped** | Said "Um, so, uh, I think, uh, a heap works." → transcript "I think he bought uh, I think heap works heap, not he like." ⇒ filler metrics are a lower bound only. |
 | (d) ~15 s silence mid-answer | **no interruption** | Hands-free mode is fine; push-to-talk not needed. |
@@ -70,8 +77,8 @@ speaking practice, loses listening practice.
 
 Practical notes:
 - Desktop does **not** log chat-originated `tools/call` in
-  `mcp-server-hft-gym.log` (only `initialize`/`tools/list`). To verify a call,
-  watch the server process (`/proc/<pid>/io` write counter) or use a nonce file.
+  `mcp-server-hft-gym.log` (only `initialize`/`tools/list`). Since v0.3 the server
+  keeps its own log: `python -m gym calls` shows every call that reached it.
 - In voice, refer to tools in plain words ("health check", "build and test"),
   not by their snake_case names.
 - In chat the tools are deferred and named `mcp__remote-devices__hft-gym__<tool>`.

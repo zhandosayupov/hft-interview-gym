@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "hft-gym": {
+      "type": "stdio",
+      "command": "bash",
+      "args": ["${CLAUDE_PROJECT_DIR:-.}/scripts/run-server.sh"]
+    }
+  }
+}

@@ -9,4 +9,4 @@ python3 -m venv .venv
 .venv/bin/pip install --upgrade pip
 .venv/bin/pip install -e '.[dev]'
 .venv/bin/python -m pytest -q
-echo "Done. Next: scripts/print-desktop-config.sh"
+echo "Done. Next: scripts/print-desktop-config.sh, then .venv/bin/python -m gym doctor"

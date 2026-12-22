@@ -14,6 +14,11 @@ Return a + b.
 `int add(int a, int b);`
 """
 
+REAL_TESTS = """#include <gtest/gtest.h>
+#include "solution.hpp"
+TEST(Add, Basic) { EXPECT_EQ(add(2, 3), 5); }
+"""
+
 
 @pytest.fixture
 def ws(tmp_path, monkeypatch) -> Workspace:

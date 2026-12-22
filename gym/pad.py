@@ -157,6 +157,8 @@ class PadHandler(BaseHTTPRequestHandler):
             self._json(HTTPStatus.NOT_FOUND, {"error": f"not found: {e}"})
         except (ValueError, KeyError, TypeError) as e:
             self._json(HTTPStatus.BAD_REQUEST, {"error": f"{type(e).__name__}: {e}"})
+        except build.BuildBusy as e:
+            self._json(HTTPStatus.CONFLICT, {"error": str(e)})
         except RuntimeError as e:
             self._json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": str(e)})
 

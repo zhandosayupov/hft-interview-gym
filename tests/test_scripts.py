@@ -27,6 +27,13 @@ def test_claude_code_settings_deny_solution_edits():
         assert rule in s["permissions"]["deny"]
 
 
+def test_project_mcp_config_starts_the_wrapper():
+    srv = json.loads((ROOT / ".mcp.json").read_text())["mcpServers"]["hft-gym"]
+    assert srv["command"] == "bash"
+    assert srv["args"] == ["${CLAUDE_PROJECT_DIR:-.}/scripts/run-server.sh"]
+    assert (ROOT / "scripts/run-server.sh").is_file()
+
+
 def test_template_presets_match_python():
     from gym.build import PRESETS
     p = json.loads((ROOT / "template/session/CMakePresets.json").read_text())

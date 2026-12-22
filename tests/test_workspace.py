@@ -78,3 +78,20 @@ def test_list_files_skips_build(ws, session_id):
     files = ws.list_files("sessions")
     assert any(f.endswith("problem.md") for f in files)
     assert not any("/build/" in f for f in files)
+
+
+@pytest.mark.parametrize("path", [".git/config", ".venv/pyvenv.cfg", ".gym/calls.jsonl"])
+def test_private_paths_are_not_readable(ws, path):
+    p = ws.root / path
+    p.parent.mkdir()
+    p.write_text("secret")
+    with pytest.raises(PolicyError, match="private"):
+        ws.read_text(path)
+    with pytest.raises(PolicyError, match="private"):
+        ws.list_files(p.parent.name)
+    assert path not in ws.list_files(".")
+
+
+def test_interviewer_write_size_limit(ws, session_id):
+    with pytest.raises(PolicyError, match="too large"):
+        ws.interviewer_write(session_id, "tests/big.cpp", "x" * 500_001)

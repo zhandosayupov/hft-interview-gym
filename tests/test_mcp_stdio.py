@@ -10,7 +10,7 @@ mcp = pytest.importorskip("mcp")
 from mcp import ClientSession, StdioServerParameters  # noqa: E402
 from mcp.client.stdio import stdio_client  # noqa: E402
 
-from .conftest import PROBLEM, REPO  # noqa: E402
+from .conftest import PROBLEM, REAL_TESTS, REPO  # noqa: E402
 
 
 def _text(result) -> str:
@@ -56,3 +56,46 @@ def test_stdio_roundtrip(ws):
     if is_error is None:
         is_error = denied.isError
     assert is_error and "candidate" in _text(denied)
+
+
+async def _with_server(root, fn):
+    params = StdioServerParameters(command=sys.executable, args=["-m", "gym.server"],
+                                   env={**os.environ, "GYM_ROOT": str(root),
+                                        "PYTHONPATH": str(REPO)})
+    async with stdio_client(params) as (r, w):
+        async with ClientSession(r, w) as s:
+            await s.initialize()
+            return await fn(s)
+
+
+def test_annotations_and_prompt(ws):
+    async def go(s):
+        listed = (await s.list_tools()).tools
+        ann = {t.name: t.annotations.model_dump(by_alias=True) for t in listed}
+        prompts = [p.name for p in (await s.list_prompts()).prompts]
+        got = await s.get_prompt("start_interview", {"track": "cpp"})
+        return ann, prompts, got.messages[0].content.text
+
+    ann, prompts, text = asyncio.run(_with_server(ws.root, go))
+    assert ann["session_snapshot"]["readOnlyHint"] is True
+    assert ann["build_and_test"]["readOnlyHint"] is False
+    assert all(a["destructiveHint"] is False and a["title"] for a in ann.values())
+    assert prompts == ["start_interview"] and "medium cpp interview" in text
+
+
+def test_server_answers_while_a_tool_blocks(ws, session_id):
+    """A long build must not freeze the server: hold the state lock, then ping."""
+    from gym.session import session_lock
+    ws.interviewer_write(session_id, "tests/test_solution.cpp", REAL_TESTS, overwrite=True)
+
+    async def go(s):
+        with session_lock(ws, session_id, "state"):
+            blocked = asyncio.ensure_future(
+                s.call_tool("set_session_status", {"gym_session": "latest", "status": "coding"}))
+            await asyncio.sleep(0.3)
+            ping = await asyncio.wait_for(s.call_tool("gym_ping", {}), 10)
+            assert not blocked.done()
+        return json.loads(_text(ping)), json.loads(_text(await blocked))
+
+    ping, status = asyncio.run(_with_server(ws.root, go))
+    assert ping["ok"] and status == {"status": "coding"}

@@ -22,6 +22,9 @@ SOLUTION_DIR = "solution"
 CANDIDATE_SUFFIXES = frozenset({".hpp", ".h", ".hh", ".ipp", ".cpp", ".cc", ".cxx"})
 MAX_WRITE_BYTES = 500_000
 MAX_READ_BYTES = 200_000
+# Never served by read_file/list_files: repository internals (.git/config may hold
+# credentials), the virtualenv, build trees and the server's own call log.
+PRIVATE_PARTS = frozenset({".git", ".venv", ".gym", "__pycache__"})
 TEXT_SUFFIXES = frozenset(
     {".md", ".txt", ".json", ".cpp", ".cc", ".cxx", ".hpp", ".h", ".hh", ".ipp",
      ".cmake", ".py", ".sh", ".yml", ".yaml", ".toml", ".log", ""}
@@ -79,6 +82,8 @@ class Workspace:
 
     def read_text(self, rel: str, max_bytes: int = MAX_READ_BYTES) -> str:
         p = self.resolve(rel)
+        if PRIVATE_PARTS & set(p.relative_to(self.root).parts):
+            raise PolicyError(f"refusing to read a private path: {rel}")
         if not p.is_file():
             raise FileNotFoundError(rel)
         if p.suffix.lower() not in TEXT_SUFFIXES and p.name not in {"CMakeLists.txt"}:
@@ -114,6 +119,8 @@ class Workspace:
         target = self.check_interviewer_write(session_id, rel_in_session)
         if target.exists() and not overwrite:
             raise PolicyError(f"{rel_in_session} exists; pass overwrite=true to replace it")
+        if len(content.encode()) > MAX_WRITE_BYTES:
+            raise PolicyError(f"file too large (> {MAX_WRITE_BYTES} bytes)")
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(content, encoding="utf-8")
         return target
@@ -141,11 +148,13 @@ class Workspace:
 
     def list_files(self, rel: str = "sessions", max_entries: int = 500) -> list[str]:
         base = self.resolve(rel)
+        if PRIVATE_PARTS & set(base.relative_to(self.root).parts):
+            raise PolicyError(f"refusing to list a private path: {rel}")
         if not base.is_dir():
             raise NotADirectoryError(rel)
         out: list[str] = []
         for dirpath, dirnames, filenames in os.walk(base):
-            dirnames[:] = sorted(d for d in dirnames if d not in {"build", ".git", "__pycache__"})
+            dirnames[:] = sorted(d for d in dirnames if d != "build" and d not in PRIVATE_PARTS)
             for f in sorted(filenames):
                 out.append(Path(dirpath, f).relative_to(self.root).as_posix())
                 if len(out) >= max_entries:
