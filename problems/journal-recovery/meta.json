@@ -1,0 +1,4 @@
+{"title": "Crash-Safe Journal", "track": "systems", "difficulty": "medium", "minutes": 45,
+ "followups": ["write returned success. What is guaranteed after a power cut, and what does fsync add?",
+  "Why is the checksum over the payload alone weaker than one that covers the length too?",
+  "How would you make the append path cost less than a microsecond?"]}

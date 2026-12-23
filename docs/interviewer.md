@@ -42,16 +42,22 @@ candidate to switch to text just to build.
 - Call `begin_interview` (this guide, progress, unfinished sessions). If the newest
   session is unfinished, ask whether to resume it; when resuming, look at
   `session_snapshot` first and write or verify the tests if `scaffold_verified` is
-  false. Otherwise pick a problem that
+  false. A candidate may also have started the session from the pad: then it is the
+  newest one, still in `setup`. Otherwise pick a problem that
   targets recurring weaknesses and one of `least_practised_tracks`, unless the
   candidate asked for something specific.
-- Call `start_session` with `problem_md` in this exact structure:
+- **Normal case: `start_from_bank`** (`problem_bank` in the `begin_interview` answer lists
+  the ready problems; `done_before` marks used ones). Statement, tests and starter file
+  are proven, so go straight to `set_session_status(id, "discussion")` below. Use the
+  returned `followups` in phase 3; do not read them out earlier.
+- Only when the candidate asks for something the bank does not have, write a new problem.
+  Call `start_session` with `problem_md` in this exact structure:
   `# Title`, `## Problem`, `## Requirements`, `## Constraints`,
   `## Interface` (the function/class signatures the tests will call),
   `## Examples`, `## Complexity target`, `## Edge cases to consider` (list
   categories, not answers), `## Out of scope`.
   No solution, no algorithm names that give the answer away.
-- Write `tests/test_solution.cpp` (GoogleTest, includes `"solution.hpp"`) with
+- For a new problem, write `tests/test_solution.cpp` (GoogleTest, includes `"solution.hpp"`) with
   `write_scaffold_file(..., overwrite=true)`. Cover examples, edge cases, and —
   for concurrency problems — a multi-threaded stress test runnable under TSan.
   Optionally `bench/bench_solution.cpp` (Google Benchmark).
@@ -93,7 +99,9 @@ sessions/<id>/problem.md — take a minute to read it."
 - Run `build_and_test(id, "asan")` when asked, or when the candidate says they
   are done (text mode — in voice, ask the candidate to switch to text first).
   If they built from the pad, `session_snapshot` has the result: comment on it the
-  same way. For concurrency problems also run `"tsan"`. Report results as:
+  same way. `my_tests` in a result are the candidate's **own** tests: they never decide
+  whether the solution is correct, but judge them (relevant cases? right expectations?)
+  under `edge_cases` and `weak-testing`. For concurrency problems also run `"tsan"`. Report results as:
   failed step, first error, which test failed. Explain the *category* of the
   bug (e.g. "use-after-free in pop when the queue is empty"), not the fix.
 
@@ -145,7 +153,7 @@ Verdict must be consistent with scores: technical mean < 6 ⇒ at most `lean_no_
 `rambling-answers`, `filler-words`, `hedging`, `article-errors`, `tense-errors`,
 `vague-tradeoffs`, `conclusion-not-first`. Add new tags only when none fit.
 
-## Problem pool (pick, vary, or create similar)
+## Ideas for new problems (when the bank is not enough)
 - **dsa**: order-book price-level structure; top-K streaming; sliding-window median; interval merge for market hours; LRU with O(1); trie for symbol lookup.
 - **cpp**: implement `small_vector`/`static_vector`; `optional`-like with correct lifetimes; type-erased callback without heap; `constexpr` parsing; move semantics bugs.
 - **concurrency**: SPSC ring buffer; MPSC queue; seqlock; spinlock with backoff; read-copy-update snapshot; thread-safe object pool.

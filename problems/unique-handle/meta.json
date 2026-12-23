@@ -1,0 +1,4 @@
+{"title": "Owning Handle Wrapper", "track": "cpp", "difficulty": "easy", "minutes": 30,
+ "followups": ["Why should the move operations be noexcept, and who cares?",
+  "How does this compare with unique_ptr and a custom deleter?",
+  "What does sizeof your class equal, and can you prove it at compile time?"]}

@@ -1,0 +1,5 @@
+{"title": "Design an Order Gateway with Risk Checks", "track": "system-design", "difficulty": "hard", "minutes": 50,
+ "followups": ["The exchange connection drops with 200 orders in flight. What is the state of each order?",
+  "Where exactly is the point of no return for an order?",
+  "How do you test the kill switch in production?",
+  "Which risk checks can run after sending, and what is the exposure?"]}

@@ -1,0 +1,5 @@
+{"title": "Design a Market-Data Feed Handler", "track": "system-design", "difficulty": "medium", "minutes": 45,
+ "followups": ["Give me the latency budget from wire to strategy, stage by stage.",
+  "Line A is 40 microseconds behind line B. What does your design do?",
+  "How do you prove in production that you meet the target at the 99.9th percentile?",
+  "What happens at the opening auction, when the rate goes up 20 times?"]}

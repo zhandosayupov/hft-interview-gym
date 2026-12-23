@@ -1,0 +1,4 @@
+{"title": "TCP Frame Parser", "track": "networking", "difficulty": "medium", "minutes": 40,
+ "followups": ["Where do you copy bytes, and when could you hand out a view of the input instead?",
+  "What should the application do with the connection after an oversized frame?",
+  "How does TCP_NODELAY change what your parser sees?"]}

@@ -1,0 +1,4 @@
+{"title": "Open-Addressing Hash Map", "track": "low-latency", "difficulty": "medium", "minutes": 45,
+ "followups": ["Why is this faster than std::unordered_map for small values? Talk about cache lines.",
+  "What load factor would you allow, and how does probe length grow with it?",
+  "An attacker controls the keys. What breaks?"]}

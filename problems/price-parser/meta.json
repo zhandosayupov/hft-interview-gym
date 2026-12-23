@@ -1,0 +1,4 @@
+{"title": "Fixed-Point Price Parser", "track": "low-latency", "difficulty": "easy", "minutes": 30,
+ "followups": ["Why not double?",
+  "Which branches in your parser are unpredictable, and can you remove them?",
+  "How would you parse eight digits at once?"]}

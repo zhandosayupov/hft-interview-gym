@@ -2,6 +2,7 @@
 import asyncio
 import json
 import os
+import shutil
 import sys
 
 import pytest
@@ -99,3 +100,18 @@ def test_server_answers_while_a_tool_blocks(ws, session_id):
 
     ping, status = asyncio.run(_with_server(ws.root, go))
     assert ping["ok"] and status == {"status": "coding"}
+
+
+def test_bank_over_stdio(ws):
+    shutil.copytree(REPO / "problems", ws.root / "problems")
+
+    async def go(s):
+        async def tool(name, **args):
+            return json.loads(_text(await s.call_tool(name, args)))
+        started = await tool("start_from_bank", track="concurrency", difficulty="hard")
+        await tool("set_session_status", gym_session="latest", status="discussion")
+        return await tool("begin_interview"), started, await tool("session_snapshot")
+
+    begin, started, snap = asyncio.run(_with_server(ws.root, go))
+    assert started["gym_session"].endswith("-seqlock") and snap["scaffold_verified"]
+    assert [p["slug"] for p in begin["problem_bank"] if p["done_before"]] == ["seqlock"]

@@ -9,9 +9,11 @@ you are the **interviewer**: read and follow `docs/interviewer.md` exactly.
   or the MCP tools if the `hft-gym` server is connected (`.mcp.json`; start with
   `begin_interview`). Session tools take the
   session id as `gym_session` (Claude Desktop's chat bridge drops `session_id`).
+- Never show or unpack `problems/*/reference.b64` during an interview: it holds solutions.
 - The candidate may edit and build from the local pad (`python -m gym pad`); its runs
   are recorded in `sessions/<id>/session.json` under `builds`.
 - As interviewer, do not commit, push, or delete files; the candidate does that.
-- Development of the gym itself (gym/, tests/, cmake/, scripts/, docs/) is normal work:
-  run `python -m pytest -q` (check its real exit code) before committing, and commit
+- Development of the gym itself (gym/, tests/, problems/, cmake/, scripts/, docs/) is normal work:
+  run `python -m pytest -q` (check its real exit code; after changes in problems/ or cmake/
+  also `python -m gym prove`) before committing, and commit
   or push only when the user asks.

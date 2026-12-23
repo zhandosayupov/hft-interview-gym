@@ -88,7 +88,7 @@ TEST(SpscQueue, ExampleCapacity1Reusable) {
     int out = 0;
     for (int round = 0; round < 1000; ++round) {
         EXPECT_FALSE(q.try_pop(out));
-        EXPECT_TRUE(q.try_push(round));
+        EXPECT_TRUE(q.try_push(int{round}));
         EXPECT_FALSE(q.try_push(round + 1));
         EXPECT_EQ(q.size_approx(), 1u);
         ASSERT_TRUE(q.try_pop(out));

@@ -1,0 +1,4 @@
+{"title": "Multicast Gap Detector", "track": "networking", "difficulty": "medium", "minutes": 45,
+ "followups": ["How long do you wait before requesting a retransmission, and why not zero?",
+  "Your process starts in the middle of the day. What changes?",
+  "Gaps are rare and short. What would you store instead of a tree?"]}

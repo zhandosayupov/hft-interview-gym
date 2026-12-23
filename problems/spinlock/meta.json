@@ -1,0 +1,5 @@
+{"title": "Spinlock", "track": "concurrency", "difficulty": "easy", "minutes": 30,
+ "presets": ["asan", "tsan"],
+ "followups": ["What happens to your lock when the holder is descheduled?",
+  "What does the cache line do while eight threads wait, and how do you reduce that traffic?",
+  "When is a spinlock the wrong choice compared with std::mutex?"]}

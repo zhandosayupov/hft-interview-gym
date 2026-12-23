@@ -38,20 +38,24 @@ button.primary { background: var(--accent); color: #fff; border-color: var(--acc
 .spacer { flex: 1; }
 .meta { color: var(--muted); font-size: 12px; }
 #timer { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 56px; text-align: right; }
-main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(280px, 38%) 1fr; }
-.pane { min-height: 0; display: flex; flex-direction: column; background: var(--panel); }
+main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(280px, 38%) minmax(0, 1fr); }
+.pane { min-height: 0; min-width: 0; display: flex; flex-direction: column; background: var(--panel); }
 .pane + .pane { border-left: 1px solid var(--line); }
 .tabs { display: flex; gap: 2px; padding: 6px 8px 0; border-bottom: 1px solid var(--line);
   overflow-x: auto; flex-shrink: 0; }
 .tab { border: 1px solid transparent; border-bottom: none; border-radius: 6px 6px 0 0;
   padding: 5px 12px; background: none; color: var(--muted); white-space: nowrap; }
 .tab.active { color: var(--text); border-color: var(--line); background: var(--bg); }
-.tab .dirty { color: var(--warn); }
-#problem { flex: 1; overflow: auto; padding: 4px 20px 20px; }
-#problem pre, #problem code { background: var(--code-bg); border-radius: 4px; }
-#problem pre { padding: 10px; overflow-x: auto; }
-#problem code { padding: 1px 4px; font-size: 13px; }
-#problem pre code { padding: 0; }
+.tab .dirty { color: var(--warn); } .tab .conflict { color: var(--bad); }
+.tab.add { color: var(--accent); }
+.md { flex: 1; min-height: 0; overflow: auto; padding: 4px 20px 20px; }
+#reportView { display: none; }
+.md pre.plain { white-space: pre-wrap; }
+.md table { border-collapse: collapse; } .md td, .md th { border: 1px solid var(--line); padding: 3px 8px; }
+.md pre, .md code { background: var(--code-bg); border-radius: 4px; }
+.md pre { padding: 10px; overflow-x: auto; }
+.md code { padding: 1px 4px; font-size: 13px; }
+.md pre code { padding: 0; }
 #testsView { flex: 1; min-height: 0; display: none; }
 #editorWrap { flex: 1; min-height: 0; position: relative; }
 .CodeMirror { height: 100%; font: 13.5px/1.5 ui-monospace, "Cascadia Code", Consolas, monospace; }
@@ -60,7 +64,7 @@ textarea.fallback { width: 100%; height: 100%; border: 0; padding: 10px; resize:
 .actions { display: flex; gap: 8px; align-items: center; padding: 8px 10px;
   border-top: 1px solid var(--line); flex-wrap: wrap; flex-shrink: 0; }
 #result { font-weight: 600; }
-#result.ok { color: var(--ok); } #result.bad { color: var(--bad); }
+#result.ok, #result .ok { color: var(--ok); } #result.bad, #result .bad { color: var(--bad); }
 #output { flex-shrink: 0; height: 34%; min-height: 80px; overflow: auto; margin: 0;
   padding: 10px 12px; border-top: 1px solid var(--line); background: var(--code-bg);
   font: 12.5px/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; }
@@ -69,7 +73,21 @@ textarea.fallback { width: 100%; height: 100%; border: 0; padding: 10px; resize:
 #toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
   background: var(--text); color: var(--bg); padding: 6px 14px; border-radius: 6px;
   opacity: 0; transition: opacity .2s; pointer-events: none; font-size: 13px; }
-#toast.show { opacity: .92; }
+#toast.show { opacity: .95; } #toast.bad { background: var(--bad); color: #fff; }
+#sessionSel { max-width: 380px; }
+dialog { width: min(680px, 94vw); max-height: 92vh; overflow: auto; color: var(--text); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; }
+dialog::backdrop { background: rgba(0, 0, 0, .45); }
+dialog h2 { font-size: 17px; margin: 0 0 6px; } dialog h3 { font-size: 14px; margin: 14px 0 6px; }
+dialog .row { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
+dialog label { display: block; margin: 8px 0; }
+dialog input:not([type="file"]), dialog textarea, #bankList { width: 100%; font: inherit; color: var(--text);
+  background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+dialog textarea { font: 12.5px/1.45 ui-monospace, Consolas, monospace; resize: vertical; }
+dialog details { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+dialog summary { cursor: pointer; font-weight: 600; }
+dialog li { margin: 10px 0; }
+.error { color: var(--bad); overflow-wrap: anywhere; }
 kbd { font-size: 11px; border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; color: var(--muted); }
 @media (max-width: 800px) {
   main { grid-template-columns: 1fr; grid-template-rows: 40% 60%; }
@@ -82,8 +100,10 @@ kbd { font-size: 11px; border: 1px solid var(--line); border-radius: 3px; paddin
 <header>
   <h1>Gym Pad</h1>
   <select id="sessionSel" aria-label="Session"></select>
+  <button id="newBtn">New session</button>
   <span class="meta" id="sessionMeta"></span>
   <span class="spacer"></span>
+  <button id="voiceBtn" title="Interview by voice in any Claude chat, without tools">Voice interview</button>
   <span id="timer" title="Elapsed time for this session">00:00</span>
   <button id="timerBtn" title="Pause / resume timer">Pause</button>
   <button id="timerReset" title="Reset timer">Reset</button>
@@ -94,8 +114,10 @@ kbd { font-size: 11px; border: 1px solid var(--line); border-radius: 3px; paddin
     <div class="tabs" id="leftTabs">
       <button class="tab active" data-left="problem">Problem</button>
       <button class="tab" data-left="tests">Tests (read-only)</button>
+      <button class="tab" data-left="report" id="reportTab" hidden>Review</button>
     </div>
-    <div id="problem"></div>
+    <div id="problem" class="md"></div>
+    <div id="reportView" class="md"></div>
     <div id="testsView"></div>
   </section>
   <section class="pane">
@@ -110,10 +132,50 @@ kbd { font-size: 11px; border: 1px solid var(--line); border-radius: 3px; paddin
       <button data-preset="tsan">TSan</button>
       <button data-preset="release">Release</button>
     </div>
-    <pre id="output">Press Build &amp; Test (Ctrl+Enter) to configure, build and run the tests.
-Every run is saved to session.json, so the interviewer can see it.</pre>
+    <pre id="output"></pre>
   </section>
 </main>
+<dialog id="newDialog">
+  <h2>New session</h2>
+  <h3>Ready problem</h3>
+  <div class="row"><select id="bankTrack" aria-label="Track"></select><select id="bankDiff" aria-label="Difficulty"></select></div>
+  <select id="bankList" size="9" aria-label="Problem"></select>
+  <div class="row"><span class="error" id="bankError"></span><span class="spacer"></span>
+    <button data-close>Cancel</button><button class="primary" id="bankStart">Start</button></div>
+  <details>
+    <summary>Use my own problem and tests</summary>
+    <label>Title <input id="ownTitle" maxlength="100"></label>
+    <div class="row"><select id="ownTrack" aria-label="Track"></select><select id="ownDiff" aria-label="Difficulty"></select></div>
+    <label>Statement, Markdown. A C++ block under "## Interface" becomes the starter file.
+      <textarea id="ownText" rows="7" spellcheck="false"></textarea></label>
+    <label>GoogleTest files (.cpp) <input type="file" id="ownTests" accept=".cpp,.cc,.cxx" multiple></label>
+    <div class="row"><span class="error" id="ownError"></span><span class="spacer"></span>
+      <button class="primary" id="ownStart">Create</button></div>
+  </details>
+</dialog>
+<dialog id="testDialog">
+  <h2>My tests</h2>
+  <p class="meta">GoogleTest cases. The includes are added for you. Your tests are reported apart from the official ones.</p>
+  <label>File name <input id="testName" maxlength="84"></label>
+  <textarea id="testText" rows="9" spellcheck="false" aria-label="Test code"></textarea>
+  <div class="row"><span class="spacer"></span><button data-close>Cancel</button><button class="primary" id="testAdd">Add test</button></div>
+  <h3>Or upload</h3>
+  <div class="row"><input type="file" id="testFiles" accept=".cpp,.cc,.cxx" multiple aria-label="Test files"><span class="spacer"></span><button id="testUpload">Upload</button></div>
+  <p class="error" id="testError"></p>
+</dialog>
+<dialog id="voiceDialog">
+  <h2>Voice interview</h2>
+  <p class="meta">Works in any Claude chat with voice. The chat needs no tools: you paste, it talks.</p>
+  <ol>
+    <li><button data-brief="start">Copy interview brief</button> Paste it as text into a <b>new</b> chat and send it.</li>
+    <li>Turn on voice in that chat and talk. State your approach before you code here.</li>
+    <li><button data-brief="update">Copy code + results</button> Paste it whenever the interviewer should see your code, then go on by voice.</li>
+    <li><button data-brief="review">Copy review request</button> At the end, paste it, then copy Claude's whole answer into this box:</li>
+  </ol>
+  <textarea id="reviewText" rows="5" spellcheck="false" aria-label="Claude's review"></textarea>
+  <div class="row"><span class="error" id="voiceError"></span><span class="spacer"></span>
+    <button data-close>Close</button><button class="primary" id="reviewSave">Save review</button></div>
+</dialog>
 <div id="toast"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
@@ -130,7 +192,9 @@ const store = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* storage unavailable */ } },
 };
-const state = { session: null, files: {}, order: [], current: null, building: false };
+const state = { session: null, files: {}, order: [], current: null, building: false, latest: null };
+const HINT = "Build & Test (Ctrl+Enter) saves, builds and runs the tests, then your own tests.\n" +
+  "Every run is recorded, so the interviewer can see it.";
 let editor = null, testsEditor = null;
 
 async function api(path, body) {
@@ -138,12 +202,13 @@ async function api(path, body) {
   const r = await fetch(path, opts);
   const text = await r.text();
   let data; try { data = JSON.parse(text); } catch (e) { data = { error: text }; }
-  if (!r.ok) throw new Error(data.error || r.statusText);
+  if (!r.ok) { const e = new Error(data.error || r.statusText); e.status = r.status; throw e; }
   return data;
 }
-function toast(msg) {
-  const t = $("toast"); t.textContent = msg; t.classList.add("show");
-  clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("show"), 1800);
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = text; return e; }
+function toast(msg, bad) {
+  const t = $("toast"); t.textContent = msg; t.className = bad ? "show bad" : "show";
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("show"), bad ? 6000 : 2200);
 }
 function isDark() {
   const forced = document.documentElement.dataset.theme;
@@ -176,33 +241,38 @@ function makeEditor(parent, readOnly) {
   };
 }
 
-function renderProblem(md) {
-  const el = $("problem");
-  if (window.marked && window.DOMPurify) {
-    el.innerHTML = DOMPurify.sanitize(marked.parse(md || "*No problem.md yet.*"));
-  } else {
-    el.innerHTML = ""; const pre = document.createElement("pre");
-    pre.textContent = md || "No problem.md yet."; el.appendChild(pre);
-  }
+function renderMarkdown(box, md) {
+  if (window.marked && window.DOMPurify) { box.innerHTML = DOMPurify.sanitize(marked.parse(md)); return; }
+  box.textContent = ""; box.appendChild(el("pre", "plain", md));
 }
+function renderProblem(md) { renderMarkdown($("problem"), md || "No problem.md yet."); }
 
 // ---- files ---------------------------------------------------------------------
+// Saves, polls and session switches run one after another, so none sees half of another.
+let chain = Promise.resolve();
+function queue(fn) { const p = chain.then(fn); chain = p.catch(() => {}); return p; }
+const lf = (t) => t.replace(/\r\n?/g, "\n");
+const fileUrl = (id, path) => `/api/file?session=${encodeURIComponent(id)}&path=${encodeURIComponent(path)}`;
+
+function tabLabel(path) { return path.startsWith("my_tests/") ? "my test: " + path.slice(9) : path.replace(/^solution\//, ""); }
 function renderTabs() {
   const bar = $("fileTabs"); bar.innerHTML = "";
   for (const path of state.order) {
     const f = state.files[path];
-    const b = document.createElement("button");
-    b.className = "tab" + (path === state.current ? " active" : "");
-    b.textContent = path.replace(/^solution\//, "");
-    if (f.dirty) { const d = document.createElement("span"); d.className = "dirty"; d.textContent = " ●"; b.appendChild(d); }
+    const b = el("button", "tab" + (path === state.current ? " active" : ""), tabLabel(path));
+    if (f.conflict) b.appendChild(el("span", "conflict", " ⚠"));
+    else if (f.dirty) b.appendChild(el("span", "dirty", " ●"));
     b.onclick = () => openFile(path);
     bar.appendChild(b);
   }
+  if (state.session) {
+    const add = el("button", "tab add", "+ My test");
+    add.title = "Write or upload your own GoogleTest cases";
+    add.onclick = openTestDialog; bar.appendChild(add);
+  }
 }
 function openFile(path) {
-  if (state.current && state.files[state.current] && editor.fallback) {
-    state.files[state.current].content = editor.getValue();
-  }
+  if (editor.fallback && state.files[state.current]) state.files[state.current].content = editor.getValue();
   state.current = path;
   const f = state.files[path];
   if (editor.fallback) { editor.setValue(f.content); }
@@ -214,62 +284,123 @@ function openFile(path) {
 }
 function onEdit() {
   const f = state.files[state.current]; if (!f) return;
-  const v = f.doc ? f.doc.getValue() : editor.getValue();
-  const was = f.dirty; f.dirty = v !== f.saved;
+  const was = f.dirty; f.dirty = currentContent(state.current) !== f.saved;
   if (was !== f.dirty) renderTabs();
+  clearTimeout(onEdit.h);
+  if (f.dirty) onEdit.h = setTimeout(() => saveAll(true).catch((e) => toast("Autosave failed: " + e.message, true)), 1500);
 }
 function currentContent(path) {
   const f = state.files[path];
   if (f.doc) return f.doc.getValue();
   return path === state.current ? editor.getValue() : f.content;
 }
-async function saveAll(quiet) {
+function setContent(path, content) {  // replace the text, keep the cursor
+  const f = state.files[path];
+  f.content = f.saved = content; f.dirty = f.conflict = false;
+  if (f.doc) { const c = f.doc.getCursor(); f.doc.setValue(content); f.doc.setCursor(c); }
+  else if (path === state.current) editor.setValue(content);
+}
+function saveAll(quiet, force) { return queue(() => doSave(quiet, force)); }
+async function doSave(quiet, force) {
   let n = 0;
   for (const path of state.order) {
     const f = state.files[path], content = currentContent(path);
-    if (content === f.saved) continue;
-    await api("/api/save", { session: state.session, path, content });
-    f.saved = content; f.content = content; f.dirty = false; n++;
+    if (content === f.saved || (f.conflict && !force)) continue;
+    const body = { session: state.session, path, content };
+    if (!force) body.base = f.sha;
+    try {
+      f.sha = (await api("/api/save", body)).sha;
+    } catch (e) {
+      if (e.status === 409) { f.conflict = true; renderTabs(); }
+      throw e;
+    }
+    f.saved = f.content = content; f.conflict = false; n++;
+    f.dirty = currentContent(path) !== content;  // typed more while saving
   }
   renderTabs();
-  if (!quiet) toast(n ? `Saved ${n} file${n > 1 ? "s" : ""}` : "Nothing to save");
+  if (!quiet) toast(n ? `Saved ${n} file${n > 1 ? "s" : ""}` : "Everything is saved");
   return n;
+}
+function manualSave() {
+  const bad = state.order.filter((p) => state.files[p].conflict);
+  if (bad.length && !confirm(`${bad.map(tabLabel).join(", ")} was also changed outside the pad.\n` +
+      "OK: keep the version in this editor. Cancel: change nothing (Reload takes the version on disk).")) return;
+  saveAll(false, bad.length > 0).catch((e) => toast("Save failed: " + e.message, true));
 }
 function anyDirty() { return state.order.some((p) => currentContent(p) !== state.files[p].saved); }
 
-async function loadSession(id, keepCurrent) {
+function loadSession(id, keepCurrent) { return queue(() => doLoad(id, keepCurrent)); }
+async function doLoad(id, keepCurrent) {
   const v = await api("/api/session?id=" + encodeURIComponent(id));
-  state.session = id; store.set("gympad.session", id);
+  const paths = Object.keys(v.files), files = {};
+  await Promise.all(paths.map(async (path) => {
+    const r = await api(fileUrl(id, path)), text = lf(r.content);
+    files[path] = { content: text, saved: text, sha: r.sha, dirty: false, conflict: false, doc: null };
+  }));
+  const prev = keepCurrent ? state.current : null;
+  clearTimeout(onEdit.h);
+  state.session = id; state.current = null; state.files = files; state.order = paths;
+  store.set("gympad.session", id); $("sessionSel").value = id;
+  if (!keepCurrent) { $("output").textContent = HINT; showLeft("problem"); }
+  await showView(v);
+  if (paths.length) openFile(files[prev] ? prev : paths[0]);
+  else { renderTabs(); editor.setValue("// No files in solution/."); }
+  setEnabled(true); startTimer();
+}
+async function showView(v) {  // everything except the editor
   const s = v.state;
   $("sessionMeta").textContent = `${s.track} · ${s.difficulty} · ${s.status}`;
-  renderProblem(v.problem_md);
-  const prev = keepCurrent ? state.current : null;
-  state.files = {}; state.order = v.solution_files;
-  for (const path of v.solution_files) {
-    const r = await api(`/api/file?session=${encodeURIComponent(id)}&path=${encodeURIComponent(path)}`);
-    state.files[path] = { content: r.content, saved: r.content, dirty: false, doc: null };
+  if (state.problemMd !== v.problem_md || state.viewOf !== s.id) renderProblem(v.problem_md);
+  if (state.testsSha !== v.tests_sha || state.viewOf !== s.id) {
+    const texts = await Promise.all(v.test_files.map(async (path) =>
+      `// ===== ${path} =====\n${lf((await api(fileUrl(s.id, path))).content)}`));
+    testsEditor.setValue(texts.join("\n\n") || "// No tests yet. The interviewer writes them in tests/.");
   }
-  const tests = [];
-  for (const path of v.test_files) {
-    const r = await api(`/api/file?session=${encodeURIComponent(id)}&path=${encodeURIComponent(path)}`);
-    tests.push(`// ===== ${path} =====\n${r.content}`);
+  $("reportTab").hidden = !v.has_report;
+  if (v.has_report) renderMarkdown($("reportView"), (await api(fileUrl(s.id, "report.md"))).content);
+  if (!state.building) showLastBuild(s.builds);
+  state.problemMd = v.problem_md; state.testsSha = v.tests_sha; state.viewOf = s.id;
+}
+
+// The interviewer, VS Code or the CLI may change things: follow them.
+async function poll() {
+  if (document.hidden || state.building) return;
+  const { sessions, latest } = await api("/api/sessions");
+  const isNew = latest && latest !== state.latest;
+  fillSessions(sessions, latest);
+  if (isNew && latest !== state.session && !anyDirty()) {
+    await doLoad(latest); toast("New session: " + latest); return;
   }
-  testsEditor.setValue(tests.join("\n\n") || "// No tests yet. The interviewer writes them in tests/.");
-  if (state.order.length) openFile(prev && state.files[prev] ? prev : state.order[0]);
-  else { renderTabs(); editor.setValue("// No files in solution/."); }
-  showLastBuild(s.builds);
-  startTimer();
+  if (!state.session) return;
+  const v = await api("/api/session?id=" + encodeURIComponent(state.session));
+  const same = Object.keys(v.files).join("\n") === state.order.join("\n");
+  if (!same && !anyDirty()) { await doLoad(state.session, true); return; }
+  for (const path of state.order) {
+    const f = state.files[path];
+    if (!v.files[path] || v.files[path] === f.sha || f.conflict) continue;
+    const r = await api(fileUrl(state.session, path)), text = lf(r.content);
+    if (currentContent(path) === f.saved || currentContent(path) === text) {
+      f.sha = r.sha; if (currentContent(path) !== text) { setContent(path, text); toast(tabLabel(path) + " was updated from disk"); }
+      else { f.saved = f.content = text; f.dirty = false; }
+    } else { f.conflict = true; toast(tabLabel(path) + " was changed outside the pad", true); }
+    renderTabs();
+  }
+  await showView(v);
 }
 function showLastBuild(builds) {
   const r = $("result");
   if (!builds || !builds.length) { r.textContent = ""; r.className = ""; return; }
-  const b = builds[builds.length - 1];
+  showResult(builds[builds.length - 1], "last run, ");
+}
+function showResult(b, prefix) {
+  const r = $("result"), my = b.my_tests;
   r.className = b.ok ? "ok" : "bad";
-  r.textContent = `last run (${b.preset}): ` + (b.ok ? `passed ${b.tests_passed}/${b.tests_total}` : `failed at ${b.failed_step}`);
+  r.textContent = `${b.ok ? "✓" : "✗"} ${prefix}${b.preset}: ` +
+    (b.tests_total ? `${b.tests_passed}/${b.tests_total} tests passed` : b.ok ? "built" : `failed at ${b.failed_step}`);
+  if (my) r.appendChild(el("span", my.ok ? "ok" : "bad", " · mine: " + (my.total ? `${my.passed}/${my.total}` : "did not build")));
 }
 
 // ---- build ---------------------------------------------------------------------
-function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = text; return e; }
 async function runBuild(preset) {
   if (state.building || !state.session) return;
   state.building = true;
@@ -280,19 +411,19 @@ async function runBuild(preset) {
   out.textContent = ""; const t0 = performance.now();
   try {
     await saveAll(true);
+    if (state.order.some((p) => state.files[p].conflict)) throw new Error("A file was changed outside the pad. Press Save or Reload first.");
     const s = await api("/api/build", { session: state.session, preset });
     const secs = ((performance.now() - t0) / 1000).toFixed(1);
-    res.className = s.ok ? "ok" : "bad";
-    res.textContent = s.ok
-      ? `✓ ${preset}: ${s.tests_passed ?? "?"}/${s.tests_total ?? "?"} tests passed (${secs}s)`
-      : `✗ ${preset}: failed at ${s.brief.failed_step}` + (s.tests_total ? ` — ${s.tests_passed}/${s.tests_total} passed` : "");
+    showResult(s.brief, ""); res.title = secs + " s";
     if (s.sanitizer_reports.length) out.appendChild(el("div", "failed", "Sanitizer:\n" + s.sanitizer_reports.join("\n") + "\n\n"));
-    for (const st of s.steps) {
+    const mine = s.my_steps.map((st) => ({ ...st, step: "my tests, " + st.step }));
+    for (const st of [...s.steps, ...mine]) {
       out.appendChild(el("div", "step " + (st.ok ? "passed" : "failed"),
         `== ${st.step}: ${st.ok ? "ok" : "FAILED"} (rc=${st.returncode}, ${st.duration_s}s)${st.timed_out ? " TIMED OUT" : ""}`));
-      if (!st.ok || st.step === "test") out.appendChild(el("div", "", st.output_tail + "\n"));
+      if (!st.ok || st.step.endsWith("test")) out.appendChild(el("div", "", st.output_tail + "\n"));
     }
-    out.scrollTop = out.scrollHeight;
+    const bad = out.querySelector(".step.failed");
+    if (bad) bad.scrollIntoView({ block: "start" }); else out.scrollTop = out.scrollHeight;
   } catch (e) {
     res.className = "bad"; res.textContent = "error"; out.textContent = String(e.message || e);
   } finally {
@@ -330,46 +461,171 @@ $("themeBtn").onclick = () => {
   document.documentElement.dataset.theme = next; store.set("gympad.theme", next); applyEditorTheme();
 };
 window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyEditorTheme);
-$("leftTabs").onclick = (e) => {
-  const b = e.target.closest("[data-left]"); if (!b) return;
-  document.querySelectorAll("#leftTabs .tab").forEach((x) => x.classList.toggle("active", x === b));
-  const tests = b.dataset.left === "tests";
-  $("problem").style.display = tests ? "none" : "block";
-  $("testsView").style.display = tests ? "block" : "none";
-  if (tests) testsEditor.refresh();
-};
+function showLeft(name) {
+  document.querySelectorAll("#leftTabs .tab").forEach((x) => x.classList.toggle("active", x.dataset.left === name));
+  for (const [key, id] of [["problem", "problem"], ["tests", "testsView"], ["report", "reportView"]])
+    $(id).style.display = key === name ? "block" : "none";
+  if (name === "tests") testsEditor.refresh();
+}
+$("leftTabs").onclick = (e) => { const b = e.target.closest("[data-left]"); if (b) showLeft(b.dataset.left); };
 document.querySelectorAll("[data-preset]").forEach((b) => { b.onclick = () => runBuild(b.dataset.preset); });
-$("saveBtn").onclick = () => saveAll(false).catch((e) => toast("Save failed: " + e.message));
+$("saveBtn").onclick = manualSave;
 $("reloadBtn").onclick = () => {
   if (anyDirty() && !confirm("Discard unsaved changes and reload from disk?")) return;
-  loadSession(state.session, true).then(() => toast("Reloaded")).catch((e) => toast(e.message));
+  loadSession(state.session, true).then(() => toast("Reloaded")).catch((e) => toast(e.message, true));
 };
 $("sessionSel").onchange = (e) => {
-  if (anyDirty() && !confirm("Discard unsaved changes?")) { e.target.value = state.session; return; }
-  loadSession(e.target.value).catch((err) => toast(err.message));
+  openSession(e.target.value).catch((err) => { e.target.value = state.session; toast(err.message, true); });
 };
 document.addEventListener("keydown", (e) => {
-  if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); saveAll(false).catch((x) => toast("Save failed: " + x.message)); }
+  if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); manualSave(); }
+  if (document.querySelector("dialog[open]")) return;
   if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); runBuild("asan"); }
 });
 window.addEventListener("beforeunload", (e) => { if (anyDirty()) { e.preventDefault(); e.returnValue = ""; } });
+
+async function openSession(id) {  // save the old one first, then switch
+  if (state.session) await saveAll(true);
+  if (anyDirty() && !confirm("Unsaved changes could not be saved. Discard them?")) throw new Error("Stayed in the current session");
+  await loadSession(id);
+}
+function setEnabled(on) {
+  document.querySelectorAll("[data-preset], #saveBtn, #reloadBtn, #voiceBtn").forEach((b) => { b.disabled = !on; });
+}
+function fillSessions(sessions, latest) {
+  const sel = $("sessionSel"), key = JSON.stringify(sessions.map((s) => [s.id, s.title]));
+  state.latest = latest;
+  if (fillSessions.key === key) return;
+  fillSessions.key = key; sel.innerHTML = "";
+  for (const s of [...sessions].reverse()) {
+    const o = el("option", "", `${s.title} (${s.id.slice(0, 13)})`); o.value = s.id; sel.appendChild(o);
+  }
+  if (state.session) sel.value = state.session;
+}
+async function refreshAndOpen(id) {
+  const r = await api("/api/sessions"); fillSessions(r.sessions, r.latest); await openSession(id);
+}
+
+// ---- dialogs -------------------------------------------------------------------
+document.querySelectorAll("[data-close]").forEach((b) => { b.onclick = () => b.closest("dialog").close(); });
+async function guarded(button, errorBox, fn) {  // one click at a time, error next to the button
+  button.disabled = true; errorBox.textContent = "";
+  try { await fn(); } catch (e) { errorBox.textContent = e.message; } finally { button.disabled = false; }
+}
+function options(sel, values, first) {
+  sel.innerHTML = "";
+  if (first) { const o = el("option", "", first); o.value = ""; sel.appendChild(o); }
+  for (const v of values) { const o = el("option", "", v); o.value = v; sel.appendChild(o); }
+}
+
+let problems = [];
+function drawProblems() {
+  const t = $("bankTrack").value, d = $("bankDiff").value, list = $("bankList");
+  const found = problems.filter((p) => (!t || p.track === t) && (!d || p.difficulty === d));
+  list.innerHTML = "";
+  const any = el("option", "", found.length ? "Surprise me (one I have not done)" : "No problem matches"); any.value = ""; list.appendChild(any);
+  for (const p of found) {
+    const o = el("option", "", `${p.used ? "✓ " : ""}${p.title} — ${p.track}, ${p.difficulty}, ${p.minutes} min`); o.value = p.slug; list.appendChild(o);
+  }
+  list.selectedIndex = 0; $("bankStart").disabled = !found.length;
+}
+$("newBtn").onclick = async () => {
+  try {
+    const r = await api("/api/problems"); problems = r.problems;
+    options($("bankTrack"), r.tracks, "any track"); options($("bankDiff"), r.difficulties, "any difficulty");
+    options($("ownTrack"), r.tracks); options($("ownDiff"), r.difficulties); $("ownDiff").value = "medium";
+    drawProblems(); $("bankError").textContent = $("ownError").textContent = ""; $("newDialog").showModal();
+  } catch (e) { toast(e.message, true); }
+};
+$("bankTrack").onchange = $("bankDiff").onchange = drawProblems;
+$("bankStart").onclick = () => guarded($("bankStart"), $("bankError"), async () => {
+  const r = await api("/api/new", { slug: $("bankList").value, track: $("bankTrack").value, difficulty: $("bankDiff").value });
+  $("newDialog").close(); await refreshAndOpen(r.id);
+});
+async function readFiles(input) {
+  const out = {};
+  for (const f of input.files) {
+    if (f.name in out) throw new Error("two files are named " + f.name);
+    out[f.name] = await f.text();
+  }
+  return out;
+}
+$("ownStart").onclick = () => guarded($("ownStart"), $("ownError"), async () => {
+  const r = await api("/api/custom", { title: $("ownTitle").value, problem_md: $("ownText").value,
+    track: $("ownTrack").value, difficulty: $("ownDiff").value, tests: await readFiles($("ownTests")) });
+  $("newDialog").close(); $("ownTitle").value = $("ownText").value = $("ownTests").value = "";
+  await refreshAndOpen(r.id);
+});
+
+const TEST_STARTER = `TEST(Mine, FirstCase) {
+    // Example: EXPECT_EQ(f(1), 2);
+    FAIL() << "write your test here";
+}
+`;
+function openTestDialog() {
+  let n = 1; while (state.files[`my_tests/my_test${n > 1 ? n : ""}.cpp`]) n++;
+  $("testName").value = `my_test${n > 1 ? n : ""}.cpp`; $("testText").value = TEST_STARTER;
+  $("testFiles").value = ""; $("testError").textContent = ""; $("testDialog").showModal();
+}
+async function addTests(tests) {
+  await saveAll(true);
+  let last = null; const id = state.session;
+  try {
+    for (const [name, content] of Object.entries(tests)) last = (await api("/api/my-test", { session: id, name, content })).path;
+  } finally {
+    if (last) { await loadSession(id, true); openFile(last); }
+  }
+  $("testDialog").close(); toast("Test added. Build & Test runs it too.");
+}
+$("testAdd").onclick = () => guarded($("testAdd"), $("testError"), () => addTests({ [$("testName").value.trim()]: $("testText").value }));
+$("testUpload").onclick = () => guarded($("testUpload"), $("testError"), async () => {
+  const files = await readFiles($("testFiles"));
+  if (!Object.keys(files).length) throw new Error("choose one or more .cpp files first");
+  await addTests(files);
+});
+
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return; } catch (e) { /* not a secure context */ }
+  const ta = document.createElement("textarea"); ta.value = text;
+  (document.querySelector("dialog[open]") || document.body).appendChild(ta); ta.select();
+  const ok = document.execCommand("copy"); ta.remove();
+  if (!ok) throw new Error("the browser refused to copy");
+}
+$("voiceBtn").onclick = () => { $("voiceError").textContent = ""; $("reviewText").value = ""; $("voiceDialog").showModal(); };
+document.querySelectorAll("[data-brief]").forEach((b) => {
+  b.onclick = () => guarded(b, $("voiceError"), async () => {
+    await saveAll(true);
+    const r = await api(`/api/brief?session=${encodeURIComponent(state.session)}&kind=${b.dataset.brief}`);
+    await copyText(r.text); toast("Copied. Paste it into the Claude chat.");
+  });
+});
+$("reviewSave").onclick = () => guarded($("reviewSave"), $("voiceError"), async () => {
+  const r = await api("/api/review", { session: state.session, text: $("reviewText").value });
+  $("voiceDialog").close(); await loadSession(state.session, true); showLeft("report");
+  toast(r.warnings.length ? "Saved. Check: " + r.warnings.join("; ") : `Review saved: ${r.verdict}`, r.warnings.length > 0);
+});
 
 (async function init() {
   const theme = store.get("gympad.theme"); if (theme) document.documentElement.dataset.theme = theme;
   editor = makeEditor($("editorWrap"), false);
   testsEditor = makeEditor($("testsView"), true);
   if (editor.fallback) editor.on("change", onEdit);  // CodeMirror docs get their own listener
+  setEnabled(false); $("output").textContent = HINT;
   try {
     const { sessions, latest } = await api("/api/sessions");
-    const sel = $("sessionSel"); sel.innerHTML = "";
-    for (const s of sessions) {
-      const o = document.createElement("option"); o.value = s.id; o.textContent = `${s.id} — ${s.title}`; sel.appendChild(o);
+    fillSessions(sessions, latest);
+    if (!sessions.length) renderProblem("No sessions yet. Press **New session** to start.");
+    else {
+      const remembered = store.get("gympad.session");
+      await loadSession(sessions.some((s) => s.id === remembered) ? remembered : latest);
     }
-    if (!sessions.length) { renderProblem("No sessions yet. Ask the interviewer to start one."); return; }
-    const remembered = store.get("gympad.session");
-    const id = sessions.some((s) => s.id === remembered) ? remembered : latest;
-    sel.value = id; await loadSession(id);
   } catch (e) { renderProblem("**Could not load sessions:** " + e.message); }
+  let offline = false;
+  setInterval(() => queue(poll).then(() => { if (offline) toast("Connected again"); offline = false; }, (e) => {
+    if (e.status) return;  // the server answered; the next poll will tell
+    if (!offline) toast("The pad server is not running. Your text stays here.", true);
+    offline = true;
+  }), 3000);
 })();
 </script>
 </body>

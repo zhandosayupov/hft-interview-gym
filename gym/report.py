@@ -43,7 +43,34 @@ class Report:
     rewrites: list[Rewrite] = field(default_factory=list)
 
 
+_LISTS = ("strengths", "weaknesses", "weakness_notes", "recommendations")
+
+
+def from_dict(d: dict) -> Report:
+    """Build and validate a Report from untrusted JSON (a pasted chat reply)."""
+    names = {"approach", "technical", "communication", "verdict", "rewrites", *_LISTS}
+    if unknown := set(d) - names:
+        raise ValueError(f"unknown fields: {sorted(unknown)}")
+    if missing := names - {"rewrites"} - set(d):
+        raise ValueError(f"missing fields: {sorted(missing)}")
+    for k in _LISTS:
+        if not isinstance(d[k], list) or not all(isinstance(x, str) for x in d[k]):
+            raise ValueError(f"{k} must be a list of strings")
+    if not isinstance(d["approach"], str):
+        raise ValueError("approach must be a string")
+    rewrites = []
+    for r in d.get("rewrites") or []:
+        if not isinstance(r, dict) or not {"weak", "stronger"} <= set(r) <= {"weak", "stronger", "why"} \
+                or not all(isinstance(x, str) for x in r.values()):
+            raise ValueError('rewrites must be objects with "weak", "stronger" and "why"')
+        rewrites.append(Rewrite(**r))
+    tags = [re.sub(r"[^a-z0-9]+", "-", t.lower()).strip("-") for t in d["weaknesses"]]
+    return validate_report(Report(**{**d, "weaknesses": [t for t in tags if t], "rewrites": rewrites}))
+
+
 def _validate_scores(scores: dict, dims: tuple[str, ...], allow_null: bool) -> dict:
+    if not isinstance(scores, dict):
+        raise ValueError(f"scores must be an object with the keys {dims}")
     unknown = set(scores) - set(dims)
     if unknown:
         raise ValueError(f"unknown dimensions: {sorted(unknown)}; allowed: {dims}")

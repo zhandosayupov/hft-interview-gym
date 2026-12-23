@@ -7,11 +7,14 @@ Policy (enforced in code, not just in the prompt):
     session report/transcript files. It may never write into solution/**.
   * Nothing is ever deleted by the tools.
   * The local pad (gym/pad.py) is the CANDIDATE's editor: it may write only
-    solution/** source files (candidate_write). It is never exposed via MCP.
+    solution/** sources and my_tests/*.cpp (candidate_write). It is never
+    exposed via MCP.
+  * Packed reference solutions (problems/*/reference.b64) are never served.
 """
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
@@ -19,6 +22,8 @@ from pathlib import Path, PurePosixPath
 WRITABLE_FILES = frozenset({"problem.md", "notes.md"})
 WRITABLE_DIRS = ("tests", "bench")
 SOLUTION_DIR = "solution"
+MY_TESTS_DIR = "my_tests"  # the candidate's own GoogleTest files
+_TEST_NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}\.(?:cpp|cc|cxx)")
 CANDIDATE_SUFFIXES = frozenset({".hpp", ".h", ".hh", ".ipp", ".cpp", ".cc", ".cxx"})
 MAX_WRITE_BYTES = 500_000
 MAX_READ_BYTES = 200_000
@@ -33,6 +38,13 @@ TEXT_SUFFIXES = frozenset(
 
 class PolicyError(PermissionError):
     """Raised when a request violates the workspace policy."""
+
+
+def check_test_name(name: str) -> str:
+    """Validate an uploaded test's file name; returns it with a .cpp suffix."""
+    if not _TEST_NAME.fullmatch(name):
+        raise PolicyError(f"bad test file name {name!r}: use letters, digits, _ or -, ending in .cpp")
+    return name.rsplit(".", 1)[0] + ".cpp"
 
 
 def default_root() -> Path:
@@ -126,14 +138,18 @@ class Workspace:
         return target
 
     def check_candidate_write(self, session_id: str, rel_in_session: str) -> Path:
-        """Return the absolute target if the candidate's pad may write it: solution/** sources only."""
+        """Return the absolute target if the candidate's pad may write it:
+        solution/** sources and my_tests/*.cpp."""
         sdir = self.session_dir(session_id)
         target = (sdir / rel_in_session).resolve()
         if sdir not in target.parents:
             raise PolicyError(f"path escapes session: {rel_in_session}")
         parts = target.relative_to(sdir).parts
+        if len(parts) == 2 and parts[0] == MY_TESTS_DIR and check_test_name(parts[1]) == parts[1]:
+            return target
         if len(parts) < 2 or parts[0] != SOLUTION_DIR:
-            raise PolicyError(f"the pad writes only {SOLUTION_DIR}/**; got {rel_in_session}")
+            raise PolicyError(f"the pad writes only {SOLUTION_DIR}/** and {MY_TESTS_DIR}/*.cpp; "
+                              f"got {rel_in_session}")
         if target.suffix.lower() not in CANDIDATE_SUFFIXES:
             raise PolicyError(f"only C++ sources {sorted(CANDIDATE_SUFFIXES)}; got {rel_in_session}")
         return target

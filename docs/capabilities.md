@@ -1,4 +1,4 @@
-# Claude capabilities relevant to this project (checked 2026-12-22)
+# Claude capabilities relevant to this project (checked 2026-12-23)
 
 Legend: **V** = verified in official Anthropic docs, **N** = news/third-party only,
 **U** = unknown / not documented — must be tested on your machine (Stage 0),
@@ -20,11 +20,18 @@ Legend: **V** = verified in official Anthropic docs, **N** = news/third-party on
 | 11 | Cowork: paid plans (Pro, Max, Ultra, Team, Enterprise); reads/writes only folders you connect; tasks run in an isolated cloud environment, reaching local files via the Desktop app | V | [Get started with Cowork](https://support.claude.com/en/articles/13345190-get-started-with-cowork) |
 | 12 | Voice usage counts toward normal plan limits; no documented session-length cap | V | support article |
 | 13 | Claude Code reads project MCP servers from `.mcp.json`, asks for approval once, and moves calls longer than two minutes to the background | V | [MCP docs](https://code.claude.com/docs/en/mcp.md) |
+| 13a | In this repo's own cloud session the `hft-gym` server from `.mcp.json` was offered to Claude, 2026-12-23 | T | observed; not described in the docs |
+| 13b | Text and voice can be mixed in one chat: "You can switch between text and voice within the same conversation. Your previous context carries over." | V | [support: Use voice mode](https://support.claude.com/en/articles/11101966-use-voice-mode) |
 | 14 | Voice mode in the Chat tab dropping MCP calls ([#661](https://github.com/anthropics/claude-ai-mcp/issues/661)) | V | still open on 2026-12-22, no fix or workaround posted |
 
 ## Conclusion
 
-Since 2026-12-15 there are two candidates for "voice + workspace in one window":
+The route that depends on nothing unverified is **paste + voice** (row 13b): the pad copies
+a brief, your code with the last build result, and a review request; the chat needs no tools.
+What we have not measured is how exactly Claude repeats your spoken answers in the review
+JSON: treat that transcript, and the filler counts from it, as approximate.
+
+Since 2026-12-15 there are also two candidates for "voice + workspace in one window":
 
 1. **Claude Code Desktop voice call** in a session on this repo (row 7). Documented to
    pass spoken requests to the session, so tools should work. Unverified for a repo in
@@ -34,7 +41,7 @@ Since 2026-12-15 there are two candidates for "voice + workspace in one window":
 
 Computer use is not needed: source files, `git diff` and
 compiler/test output give the interviewer strictly better information than
-screenshots, and computer use is not needed in either option.
+screenshots.
 
 ## Measurement limits (be honest about these)
 

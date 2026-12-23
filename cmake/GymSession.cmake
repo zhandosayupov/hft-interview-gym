@@ -62,6 +62,8 @@ endfunction()
 # gym_session(): builds
 #   solution  - INTERFACE or STATIC lib from solution/ (candidate's code)
 #   tests     - GoogleTest binary from tests/*.cpp, registered with CTest
+#   my_tests  - the candidate's own GoogleTest files, my_tests/*.cpp. Not part of the
+#               default build, so a broken one never hides the official result.
 #   bench     - Google Benchmark binary from bench/*.cpp (only if the library exists)
 function(gym_session)
   set(SDIR ${CMAKE_CURRENT_SOURCE_DIR})
@@ -87,6 +89,16 @@ function(gym_session)
     target_link_libraries(tests PRIVATE solution GTest::gtest_main)
     include(GoogleTest)
     gtest_discover_tests(tests DISCOVERY_TIMEOUT 30 PROPERTIES TIMEOUT 60)
+  endif()
+
+  file(GLOB MY_TEST_SRC CONFIGURE_DEPENDS ${SDIR}/my_tests/*.cpp)
+  if(MY_TEST_SRC)
+    _gym_find_gtest()
+    add_executable(my_tests EXCLUDE_FROM_ALL ${MY_TEST_SRC})
+    _gym_apply_flags(my_tests)
+    target_link_libraries(my_tests PRIVATE solution GTest::gtest_main)
+    include(GoogleTest)
+    gtest_discover_tests(my_tests TEST_PREFIX "My." DISCOVERY_TIMEOUT 30 PROPERTIES TIMEOUT 60)
   endif()
 
   file(GLOB BENCH_SRC CONFIGURE_DEPENDS ${SDIR}/bench/*.cpp)

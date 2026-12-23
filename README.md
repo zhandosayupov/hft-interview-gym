@@ -3,8 +3,8 @@
 [![ci](https://github.com/zhandosayupov/hft-interview-gym/actions/workflows/ci.yml/badge.svg)](https://github.com/zhandosayupov/hft-interview-gym/actions/workflows/ci.yml)
 
 A Claude-run mock-interview environment for HFT C++ roles. Claude plays the
-interviewer in English (voice and text), writes the problem and the tests,
-watches your code through a sandboxed local MCP server, builds with
+interviewer in English (voice and text), takes a problem with proven tests from the bank
+or writes a new one, watches your code through a sandboxed local MCP server, builds with
 ASan/UBSan/TSan and saves a strict report. A local CoderPad-style page lets you
 edit and run Build & Test yourself. **You write the solution; no tool can write
 it for you.**
@@ -12,28 +12,31 @@ it for you.**
 What Claude can and cannot do here, with sources and our own test results:
 [`docs/capabilities.md`](docs/capabilities.md).
 
-## How a session runs
+## Quick start (after [Setup](#setup-windows-1011--wsl2))
 
-Two ways to run it; both use the same MCP server, protocol and session files.
+```bash
+cd ~/projects/hft-interview-gym && .venv/bin/python -m gym pad
+```
 
-### Option A: Claude Desktop, Chat tab (tested)
+Open <http://localhost:8765> in the Windows browser.
 
-Tested on Windows 10 + inbox WSL2 + Claude Desktop (Microsoft Store), 2026-11-19.
-The hft-gym tools work in Claude Desktop **text** chat but are usually **not
-available in voice mode** ([anthropics/claude-ai-mcp#661](https://github.com/anthropics/claude-ai-mcp/issues/661)),
-so a session is a hybrid inside one project chat:
+1. **New session** → pick one of 18 ready problems, or "Surprise me", or your own.
+2. **Voice interview** → *Copy interview brief* → paste it as text into a new Claude chat,
+   send it, then turn on voice and talk.
+3. Code in the pad and press **Build & Test** (Ctrl+Enter). When the interviewer should see
+   the code: *Copy code + results* → paste, and go on by voice.
+4. At the end: *Copy review request* → paste → copy Claude's whole answer back into the pad →
+   **Save review**. The scored report opens in the pad and counts in `python -m gym history`.
 
-| Phase | Mode | What happens |
-|---|---|---|
-| 0. Setup | text | Interviewer creates the session and the tests; the problem stays hidden |
-| 0.5. Introduction (5–8 min) | voice | About you, a performance-critical project, why HFT, one behavioural question |
-| 1. Clarification & approach | voice | You ask questions, state approach and complexity before coding |
-| 2. Coding | voice + **pad** | You code in the pad (or VS Code) and press Build & Test; runs are recorded |
-| 3. Follow-ups | voice | Cache lines, memory order, allocation, benchmarking… |
-| 4. Review & report | text | Final build, verbatim transcript, `report.md` with scores and rewrites |
+## Three ways to run the interview
 
-The interviewer protocol ([`docs/interviewer.md`](docs/interviewer.md)) tells
-Claude when to ask you to switch modes.
+| | Voice | Claude sees your code | Status |
+|---|---|---|---|
+| **A. Pad + any Claude chat** (above) | yes | when you paste it | Needs only documented features: text and voice can be mixed in one chat. No MCP. |
+| **B. Claude Code voice call** | yes | always | Documented; in a WSL session not yet tested |
+| **C. Desktop Chat + MCP** | talk only, tools in text | in text mode | Tested 2026-11-19 |
+
+All three use the same problems, session files and reports.
 
 ### Option B: Claude Code voice call (new, not yet tested here)
 
@@ -45,10 +48,67 @@ The docs do not say whether calls work in a **WSL** session. Five-minute test:
 1. Update Claude Desktop → **Code** tab → new session → WSL → this folder.
 2. Approve the `hft-gym` server when asked (it comes from `.mcp.json`).
 3. Press **Talk to Claude** and say: "Do the gym health check, then run the build for
-   the latest session."
+   the latest session." (Create a session first: `python -m gym new price-parser`.)
 4. In WSL run `python -m gym calls`. If `gym_ping` and `build_and_test` are listed, use
    this option. If only the MCP server is missing, Claude Code can still run
-   `python -m gym build` itself. If there is no call button, use option A.
+   `python -m gym build` itself. If there is no call button, use option A or C.
+
+In Claude Code you can also type `/interview` or `/interview concurrency hard`. When Claude
+asks for permission to use an `hft-gym` tool, "always allow" saves you clicks during a call.
+
+### Option C: Claude Desktop, Chat tab with MCP (tested)
+
+Tested on Windows 10 + inbox WSL2 + Claude Desktop (Microsoft Store), 2026-11-19.
+The hft-gym tools work in Claude Desktop **text** chat but are usually **not
+available in voice mode** ([anthropics/claude-ai-mcp#661](https://github.com/anthropics/claude-ai-mcp/issues/661)),
+so a session is a hybrid inside one project chat:
+
+| Phase | Mode | What happens |
+|---|---|---|
+| 0. Setup | text | "Start an easy DSA interview." Claude takes a problem from the bank or writes one |
+| 0.5. Introduction (5–8 min) | voice | About you, a performance-critical project, why HFT, one behavioural question |
+| 1. Clarification & approach | voice | You ask questions, state approach and complexity before coding |
+| 2. Coding | voice + **pad** | You code in the pad (or VS Code) and press Build & Test; runs are recorded |
+| 3. Follow-ups | voice | Cache lines, memory order, allocation, benchmarking… |
+| 4. Review & report | text | "Build, save the transcript and write the report." |
+
+Refer to tools in plain words ("build and test"), not snake_case names: speech-to-text
+mangles them. The protocol is [`docs/interviewer.md`](docs/interviewer.md).
+
+## Problems and tests
+
+| Track | Ready problems |
+|---|---|
+| dsa | market-hours-merge (easy), order-book-levels (medium), sliding-median (hard) |
+| cpp | unique-handle (easy), static-vector (medium), inplace-function (hard) |
+| concurrency | spinlock (easy), spsc-queue (medium), blocking-queue (medium), seqlock (hard) |
+| low-latency | price-parser (easy), flat-hash-map (medium), arena-allocator (medium) |
+| networking | frame-parser (medium), gap-detector (medium) |
+| systems | journal-recovery (medium) |
+| system-design | design-feed-handler (medium), design-order-gateway (hard); talk only, no tests |
+
+Each coding problem is proven by `python -m gym prove` (CI, GCC and Clang): a correct
+solution passes without warnings, and at least three known bugs per problem make a test
+fail. The proofs contain solutions, packed in `problems/*/reference.b64`. **Do not unpack
+them** before you have solved the problem.
+
+**Your own tests**: *+ My test* in the pad (write or upload `.cpp`), or
+
+```bash
+python -m gym add-test ~/my_cases.cpp
+```
+
+They live in `sessions/<id>/my_tests/`, run after the official tests and are reported apart.
+If they don't compile, the official result still stands.
+
+**Your own problem**: *New session → Use my own problem and tests*, or
+
+```bash
+python -m gym new --title "Sum" --problem sum.md --tests sum_test.cpp --track dsa --difficulty easy
+```
+
+Tests are plain GoogleTest. The two includes are added when missing. A C++ block under
+`## Interface` in the statement becomes the starter file.
 
 ## Architecture
 
@@ -85,11 +145,13 @@ Why this shape:
 | `gym/` | Python package: sandbox policy, sessions, builds, metrics, reports, MCP server, pad |
 | `gym/pad.py`, `gym/pad.html` | Local candidate pad (`python -m gym pad`) |
 | `cmake/GymSession.cmake` | Shared flags: C++23, warnings, asan/tsan/release/debug, GoogleTest, Google Benchmark |
+| `problems/<slug>/` | Problem bank: `problem.md`, `tests/`, `meta.json`, packed proof |
 | `template/session/` | Copied for each session: `CMakeLists.txt`, `CMakePresets.json`, `solution/`, `tests/`, `bench/` |
 | `sessions/<date>-<slug>/` | One interview: `problem.md`, your `solution/`, tests, `session.json`, `transcript.json`, `metrics.json`, `report.md/json` |
 | `docs/interviewer.md` | Interviewer protocol, rubric, weakness tags, problem pool (served by `begin_interview`) |
 | `docs/capabilities.md` | What Claude can/can't do here; Stage 0 results |
 | `.claude/settings.json`, `CLAUDE.md` | Rules for Claude Code in this repo (edits to `solution/` denied) |
+| `.claude/skills/interview/` | `/interview` in Claude Code |
 | `.mcp.json` | Starts the MCP server for Claude Code through `scripts/run-server.sh` |
 | `.gym/calls.jsonl` | Local log of MCP calls: tool, time, error; never arguments (gitignored) |
 | `scripts/` | `setup-wsl.sh`, `check-env.sh`, `print-desktop-config.sh`, `run-server.sh` |
@@ -142,40 +204,27 @@ hour-long sessions need a paid plan (Pro is enough; Max if you hit limits).
    .venv/bin/python -m gym instructions
    ```
    Turn off unrelated connectors in this project so the interviewer stays on task.
-   **After an update that adds tools (such as v0.3), paste the instructions again.**
+   **After an update that adds tools (such as v0.4), paste the instructions again.**
 7. **Optional: VS Code.** Install the **WSL** extension, run
    `code ~/projects/hft-interview-gym` from Ubuntu, then add **clangd** and
    **CMake Tools** in the WSL remote. Each session has its own `CMakePresets.json`
    and `compile_commands.json`.
-
-## Running an interview
-
-1. In WSL: `cd ~/projects/hft-interview-gym && source .venv/bin/activate && python -m gym pad`,
-   then open <http://localhost:8765> in the Windows browser.
-2. Claude Desktop → project "HFT Interview" → **new chat, text**:
-   "Start an easy DSA interview." (or name a track: `cpp`, `concurrency`,
-   `low-latency`, `systems`, `networking`, `system-design`; difficulty
-   `easy`/`medium`/`hard`).
-3. When setup is done, switch to **voice**: introduction, then the problem.
-   Refer to tools in plain words ("build and test"), not snake_case names —
-   speech-to-text mangles them.
-4. Code in the pad, press **Build & Test** (Ctrl+Enter). Talk through it.
-5. Switch back to **text** for review: "Build, save the transcript and write the report."
-6. Commit the session (`git add sessions/<id> && git commit`). MCP tools never commit.
 
 ## Local pad (CoderPad-style)
 
 `python -m gym pad` (inside WSL, from the repo root) serves <http://127.0.0.1:8765>:
 problem on the left, C++ editor for `solution/` on the right (no autocomplete,
 like a real interview pad), **Build & Test** buttons (ASan / TSan / Release), a
-timer. Ctrl+S saves, Ctrl+Enter builds; files are saved before every build.
+timer. Ctrl+Enter builds. Files are saved while you type and before every build. The page
+follows changes made elsewhere (VS Code, the interviewer) within a few seconds and never
+overwrites them silently: on a conflict you choose. Commit finished sessions yourself
+(`git add sessions/<id> && git commit`); no tool commits.
 Every run is recorded in `session.json`, and the interviewer reads it.
 
-Limits: the page writes **only** `solution/**` C++ sources (enforced in
-`gym/workspace.py`); it binds 127.0.0.1, rejects foreign `Host`/`Origin`
+Limits: the editor writes **only** `solution/**` C++ sources and `my_tests/*.cpp` (enforced
+in `gym/workspace.py`); it binds 127.0.0.1, rejects foreign `Host`/`Origin`
 headers and requires a custom header for writes and builds. The editor and the
-Markdown renderer load from cdnjs; offline you get a plain text area. If you also
-edit in VS Code, press **Reload** in the pad first.
+Markdown renderer load from cdnjs; offline you get a plain text area.
 
 ## Stages
 
@@ -183,7 +232,7 @@ edit in VS Code, press **Reload** in the pad first.
 |---|---|---|
 | **0. Feasibility** | Text chat calls a tool; voice mode calls a tool; fillers survive transcription; no interruptions on pauses | **Done 2026-11-19**: text ✅, voice ❌ unreliable, fillers partly dropped (metrics are a lower bound), no interruptions. Details in `docs/capabilities.md`. |
 | **1. Build loop** | `python -m gym build` / pad on a session; open it in VS Code | asan preset passes; clangd has no red squiggles. |
-| **2. First full interview** (easy DSA) | "Start an easy DSA interview." Follow all phases | `report.md` exists with scores, rewrites, metrics. |
+| **2. First full interview** (easy) | Quick start above with `market-hours-merge` or `price-parser` | `report.md` exists with scores, rewrites, metrics. |
 | **3. Concurrency** | Medium SPSC queue / seqlock with the `tsan` preset | TSan run recorded in `session.json`. |
 | **4. Routine** | 3–4 sessions/week, mixed tracks; review `python -m gym history` | Recurring weakness tags shrink over 2–3 weeks. |
 | **5. Optional** | Benchmarks (`run_benchmark`), system-design sessions (no code) | — |
@@ -214,6 +263,9 @@ From the repo root with the venv active (`source .venv/bin/activate`):
 
 ```bash
 python -m gym sessions          # list sessions
+python -m gym problems          # ready problems (x = already used)
+python -m gym new               # start one you have not done; or: new spinlock, new --track cpp
+python -m gym brief start       # the texts behind the pad's voice buttons: start|update|review
 python -m gym pad               # CoderPad-style editor + Build & Test on http://127.0.0.1:8765
 python -m gym build             # build + test latest session (asan)
 python -m gym build <id> --preset tsan
@@ -234,8 +286,8 @@ python -m pytest -q             # gym self-tests (add -m "not cpp" for the fast 
 - `verify_scaffold` needs a reference solution from Claude. It is built in a temporary
   directory and never saved, but Claude's app can show tool arguments: **do not expand
   that tool call** or you will see a solution.
-- The pad is the candidate's editor: it writes only `solution/**` C++ sources and is
-  never exposed through MCP; it is local-only (see above).
+- The pad is the candidate's editor: it edits only `solution/**` C++ sources and
+  `my_tests/*.cpp`, can create sessions, and is never exposed through MCP; it is local-only (see above).
 - Claude Code fallback: `Edit` deny rules cover Claude's file tools and recognised
   shell writes, but per Anthropic's docs they are **not** a hard boundary against
   arbitrary subprocesses. The MCP path is the stricter one.

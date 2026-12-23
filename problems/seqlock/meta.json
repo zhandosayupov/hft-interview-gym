@@ -1,0 +1,5 @@
+{"title": "Sequence Lock for a Quote", "track": "concurrency", "difficulty": "hard", "minutes": 50,
+ "presets": ["asan", "tsan"],
+ "followups": ["Why is a plain memcpy of the payload a data race here, even if you check the sequence afterwards?",
+  "What does the reader pay when the writer is very active, and how would you bound it?",
+  "Which fences or orderings would you need on ARM that x86 gives you for free?"]}

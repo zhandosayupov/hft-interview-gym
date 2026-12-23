@@ -13,7 +13,7 @@ from dataclasses import asdict, dataclass, field, fields
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .workspace import PolicyError, Workspace
+from .workspace import MY_TESTS_DIR, PolicyError, Workspace
 
 TRACKS = ("dsa", "cpp", "concurrency", "low-latency", "systems", "networking", "system-design")
 DIFFICULTIES = ("easy", "medium", "hard")
@@ -35,6 +35,7 @@ class SessionState:
     builds: list[dict] = field(default_factory=list)
     phases: list[dict] = field(default_factory=list)   # [{"status", "at"}], in order
     scaffold_check: dict | None = None                 # last verify_scaffold result
+    problem: str = ""                                  # slug in problems/, if from the bank
 
     def to_json(self) -> str:
         return json.dumps(asdict(self), indent=2, ensure_ascii=False) + "\n"
@@ -147,6 +148,12 @@ def has_real_tests(ws: Workspace, session_id: str) -> bool:
         if text.strip() != skip and _TEST_CASE.search(text):
             return True
     return False
+
+
+def has_my_tests(ws: Workspace, session_id: str) -> bool:
+    """True if my_tests/ holds at least one GoogleTest case."""
+    return any(_TEST_CASE.search(p.read_text(encoding="utf-8", errors="replace"))
+               for p in (ws.session_dir(session_id) / MY_TESTS_DIR).glob("*.cpp"))
 
 
 def set_status(ws: Workspace, session_id: str, status: str) -> SessionState:

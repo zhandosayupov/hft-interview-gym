@@ -1,0 +1,5 @@
+{"title": "Bounded Blocking Queue with Shutdown", "track": "concurrency", "difficulty": "medium", "minutes": 40,
+ "presets": ["asan", "tsan"],
+ "followups": ["Why must the wait be in a loop?",
+  "notify_one or notify_all: where does the choice matter for correctness, and where only for speed?",
+  "How would the design change if consumers must not sleep?"]}

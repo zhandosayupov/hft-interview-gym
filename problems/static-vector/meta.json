@@ -1,0 +1,4 @@
+{"title": "Fixed-Capacity Vector", "track": "cpp", "difficulty": "medium", "minutes": 45,
+ "followups": ["What exception guarantee does your copy assignment give, and what would a stronger one cost?",
+  "When would you make this trivially copyable, and why would that matter for IPC?",
+  "Why is a plain array of T not good enough as storage?"]}

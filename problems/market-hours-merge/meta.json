@@ -1,0 +1,4 @@
+{"title": "Merge Trading Sessions", "track": "dsa", "difficulty": "easy", "minutes": 30,
+ "followups": ["What dominates the running time, and can you avoid it if the input is already sorted?",
+  "How would you support inserting one session at a time while keeping the merged view?",
+  "What changes if sessions come from 50 exchanges, each list already sorted?"]}

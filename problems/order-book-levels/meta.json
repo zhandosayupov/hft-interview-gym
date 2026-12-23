@@ -1,0 +1,4 @@
+{"title": "Order Book Price Levels", "track": "dsa", "difficulty": "medium", "minutes": 45,
+ "followups": ["Prices cluster within a few hundred ticks of the best. Which structure would you use then, and what is the worst case?",
+  "Where does your implementation allocate on the hot path, and how would you remove that?",
+  "How many cache misses does a cancel cost in your design?"]}

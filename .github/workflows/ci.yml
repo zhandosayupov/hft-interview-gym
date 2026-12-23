@@ -15,3 +15,6 @@ jobs:
       - run: pip install -e '.[dev]'
       - run: python -m pytest -q
         env: { CXX: "${{ matrix.cxx }}" }
+      - name: Prove the problem bank (references pass, known bugs fail)
+        run: python -m gym prove
+        env: { CXX: "${{ matrix.cxx }}" }

@@ -1,0 +1,4 @@
+{"title": "Sliding Window Median", "track": "dsa", "difficulty": "hard", "minutes": 45,
+ "followups": ["What is the constant factor of your structure in cache misses per update?",
+  "If prices are bounded to 4096 distinct ticks, what would you do instead?",
+  "How would you generalise this to any percentile?"]}

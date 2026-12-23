@@ -1,0 +1,5 @@
+{"title": "Bounded Lock-Free Queue for Two Threads", "track": "concurrency", "difficulty": "medium", "minutes": 45,
+ "presets": ["asan", "tsan"],
+ "followups": ["Which operation synchronises with which? Walk me through one push and one pop.",
+  "Where can false sharing appear, and how would you prove it with a measurement?",
+  "How many times does the producer read the consumer's cache line per push, and can you reduce that?"]}

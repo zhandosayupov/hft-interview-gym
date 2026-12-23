@@ -15,7 +15,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .session import (has_real_tests, session_lock, solution_digest, tests_digest,
+from .session import (has_my_tests, has_real_tests, session_lock, solution_digest, tests_digest,
                       update_state)
 from .workspace import Workspace
 
@@ -64,6 +64,8 @@ class RunSummary:
     failed_tests: list[str] = field(default_factory=list)
     first_errors: list[str] = field(default_factory=list)
     solution_sha: str = ""
+    my_steps: list[StepResult] = field(default_factory=list)   # the candidate's own tests
+    my_tests: dict | None = None
 
     def digest(self) -> dict:
         """What an interviewer needs, without passing logs: about 1 KB when green."""
@@ -81,11 +83,15 @@ class RunSummary:
         }
         if bad:
             d["output_tail"] = tail(bad.output_tail, DIGEST_TAIL_CHARS)
+        if self.my_tests:
+            d["my_tests"] = dict(self.my_tests)
+            if not self.my_tests["ok"]:
+                d["my_tests"]["output_tail"] = tail(self.my_steps[-1].output_tail, 1500)
         return d
 
     def to_dict(self) -> dict:
         d = asdict(self)
-        for s in d["steps"]:
+        for s in d["steps"] + d["my_steps"]:
             s["ok"] = s["returncode"] == 0 and not s["timed_out"]
         return d
 
@@ -101,6 +107,7 @@ class RunSummary:
             "sanitizer_reports": len(self.sanitizer_reports),
             "failed_tests": self.failed_tests,
             "solution_sha": self.solution_sha,
+            "my_tests": self.my_tests,
             "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         }
 
@@ -194,23 +201,33 @@ def build_and_test(ws: Workspace, session_id: str, preset: str = "asan",
     return summary
 
 
+# TSan prints every race it sees; a racy stress test can take minutes to do that.
+_TEST_ENV = {"TSAN_OPTIONS": "halt_on_error=1"}
+_MY_TESTS = r"^(My\.|my_tests_NOT_BUILT)"
+
+
 def _run(ws: Workspace, session_id: str, preset: str, run_tests: bool) -> RunSummary:
-    sdir = str(ws.session_dir(session_id))
+    sdir = ws.session_dir(session_id)
+    env = {**_TEST_ENV, **os.environ}
     # Hash first: if the candidate saves during the build, the run counts as stale.
     summary = RunSummary(session_id, preset, ok=False,
                          solution_sha=solution_digest(ws, session_id))
+    full_output = []
+
+    def step(name: str, cmd: list[str]) -> StepResult:
+        return run_step(name, cmd, str(sdir), TIMEOUTS[name], env)
+
     plan = [("configure", ["cmake", "--preset", preset]),
             ("build", ["cmake", "--build", "--preset", preset])]
     if run_tests:
-        plan.append(("test", ["ctest", "--preset", preset]))
-    full_output = []
-    for step, cmd in plan:
-        r = run_step(step, cmd, sdir, TIMEOUTS[step])
+        plan.append(("test", ["ctest", "--preset", preset, "-E", _MY_TESTS]))
+    for name, cmd in plan:
+        r = step(name, cmd)
         full_output.append(r.output_tail)
-        if step == "build":
+        if name == "build":
             summary.compiler_errors, summary.compiler_warnings = count_diagnostics(r.output_tail)
             summary.first_errors = error_lines(r.output_tail)
-        if step == "test":
+        if name == "test":
             summary.tests_passed, summary.tests_total = parse_ctest(r.output_tail)
             summary.failed_tests = failed_tests(r.output_tail)
         r.output_tail = tail(r.output_tail)
@@ -219,7 +236,27 @@ def _run(ws: Workspace, session_id: str, preset: str, run_tests: bool) -> RunSum
             break
     summary.sanitizer_reports = sanitizer_lines("\n".join(full_output))
     summary.ok = all(s.ok for s in summary.steps) and len(summary.steps) == len(plan)
+    # The candidate's own tests run even if the official ones do not compile yet, so that
+    # a half-finished solution can be tested. They never change summary.ok.
+    if run_tests and summary.steps[0].ok and has_my_tests(ws, session_id):
+        summary.my_steps, summary.my_tests = _run_my_tests(step, preset)
     return summary
+
+
+def _run_my_tests(step, preset: str) -> tuple[list[StepResult], dict]:
+    b = step("build", ["cmake", "--build", "--preset", preset, "--target", "my_tests"])
+    out: dict = {"ok": False, "passed": None, "total": None, "failed": [],
+                 "first_errors": error_lines(b.output_tail)}
+    steps = [b]
+    if b.ok:
+        t = step("test", ["ctest", "--preset", preset, "-R", r"^My\."])
+        steps.append(t)
+        out["passed"], out["total"] = parse_ctest(t.output_tail)
+        out["failed"] = failed_tests(t.output_tail)
+        out["ok"] = t.ok and bool(out["total"])
+    for s in steps:
+        s.output_tail = tail(s.output_tail)
+    return steps, out
 
 
 def verify_scaffold(ws: Workspace, session_id: str, reference: str, preset: str = "asan") -> dict:
@@ -238,7 +275,7 @@ def verify_scaffold(ws: Workspace, session_id: str, reference: str, preset: str 
         root = Path(tmp)
         shutil.copytree(ws.root / "cmake", root / "cmake")
         copy = root / "sessions" / session_id
-        shutil.copytree(sdir, copy, ignore=shutil.ignore_patterns("build", "solution"))
+        shutil.copytree(sdir, copy, ignore=shutil.ignore_patterns("build", "solution", "my_tests"))
         (copy / "solution").mkdir()
         (copy / "solution" / "solution.hpp").write_text(reference, encoding="utf-8")
         d = build_and_test(Workspace(root), session_id, preset, record=False).digest()

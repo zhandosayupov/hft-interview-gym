@@ -8,8 +8,8 @@ from __future__ import annotations
 
 from dataclasses import asdict
 
-from . import __version__, build, calllog, gitview, report, session
-from .workspace import CANDIDATE_SUFFIXES, Workspace
+from . import __version__, bank, build, calllog, gitview, report, session
+from .workspace import CANDIDATE_SUFFIXES, MY_TESTS_DIR, Workspace
 
 GUIDE_PATH = "docs/interviewer.md"
 MAX_SOLUTION_CHARS = 30_000
@@ -41,9 +41,11 @@ def begin_interview() -> dict:
     """Start here: call once at the beginning of every HFT mock interview chat.
 
     Returns the interviewer protocol to follow, progress so far (recurring
-    weaknesses, least practised tracks) and unfinished sessions to resume.
+    weaknesses, least practised tracks), unfinished sessions to resume and the bank
+    of ready problems.
     """
     return {"guide": get_interviewer_guide(), "progress": progress_history(),
+            "problem_bank": list_problems(),
             "missing_build_tools": build.require_tools()}
 
 
@@ -55,6 +57,32 @@ def get_interviewer_guide() -> str:
 def list_sessions() -> list[dict]:
     """List all interview sessions (id, title, track, difficulty, status)."""
     return [{k: v for k, v in asdict(s).items() if k != "builds"} for s in session.list_sessions(_ws())]
+
+
+def list_problems(track: str = "", difficulty: str = "") -> list[dict]:
+    """Ready interview problems with proven tests. "done_before" means a session exists."""
+    ws = _ws()
+    used = bank.used_slugs(ws)
+    return [{"slug": p.slug, "title": p.title, "track": p.track, "difficulty": p.difficulty,
+             "minutes": p.minutes, "done_before": p.slug in used}
+            for p in bank.list_problems(ws, track, difficulty)]
+
+
+def start_from_bank(slug: str = "", track: str = "", difficulty: str = "") -> dict:
+    """Start an interview from a ready problem ("give me a concurrency problem").
+
+    Preferred over start_session: statement, tests and starter file are already proven,
+    so the session is ready at once. Leave slug empty to pick one that was not used yet,
+    optionally limited by track (dsa|cpp|concurrency|low-latency|systems|networking|
+    system-design) and difficulty (easy|medium|hard). Returns the statement and
+    follow-up questions for you; the candidate reads problem.md on screen.
+    """
+    ws = _ws()
+    st, p = bank.start(ws, slug, track, difficulty)
+    return {"gym_session": st.id, "title": st.title, "track": st.track,
+            "difficulty": st.difficulty, "minutes": p.minutes, "presets": p.presets,
+            "path": f"sessions/{st.id}", "followups": p.followups,
+            "problem_md": (ws.session_dir(st.id) / "problem.md").read_text(encoding="utf-8")}
 
 
 def start_session(slug: str, title: str, track: str, difficulty: str, problem_md: str) -> dict:
@@ -91,14 +119,14 @@ def verify_scaffold(gym_session: str, reference_solution: str, preset: str = "as
 
 def session_snapshot(gym_session: str = "latest") -> dict:
     """See what the candidate has right now: phase and elapsed minutes, the current
-    solution/ code, recent builds (pad runs included) and whether the last build is
+    solution/ code and own tests in my_tests/, recent builds (pad runs included) and whether the last build is
     stale. Use this for "look at my code" instead of several file reads.
     """
     ws, sid = _ws(), _sid(gym_session)
     st = session.load_state(ws, sid)
     base = ws.session_dir(sid)
     files, left = {}, MAX_SOLUTION_CHARS
-    for p in sorted((base / "solution").rglob("*")):
+    for p in [*sorted((base / "solution").rglob("*")), *sorted((base / MY_TESTS_DIR).glob("*"))]:
         # Editors leave swap files and binaries here; show sources only.
         if p.is_file() and p.suffix.lower() in CANDIDATE_SUFFIXES and left > 0:
             text = ws.read_text(p.relative_to(ws.root).as_posix())
@@ -111,7 +139,7 @@ def session_snapshot(gym_session: str = "latest") -> dict:
         "scaffold_verified": bool(st.scaffold_check and st.scaffold_check["ok"] and
                                   st.scaffold_check["tests_sha"] == session.tests_digest(ws, sid)),
         "phases": [{**p, "minutes_ago": session.minutes_since(p["at"])} for p in st.phases],
-        "solution": files, "builds": st.builds[-3:], "builds_total": len(st.builds),
+        "files": files, "builds": st.builds[-3:], "builds_total": len(st.builds),
         "changed_since_last_build": None if last is None else
             last.get("solution_sha") != session.solution_digest(ws, sid),
     }
@@ -140,7 +168,8 @@ def git_diff(path: str = "sessions", staged: bool = False) -> str:
 def build_and_test(gym_session: str = "latest", preset: str = "asan") -> dict:
     """Build the candidate's code and run the tests ("run the tests", "build it").
 
-    preset: asan (default) | tsan | release | debug. Returns failed test names,
+    preset: asan (default) | tsan | release | debug. "ok" covers the official tests; the
+    candidate's own tests are reported apart, in "my_tests". Returns failed test names,
     first compiler errors, sanitizer reports and the log tail of the failed step.
     """
     return build.build_and_test(_ws(), _sid(gym_session), preset).digest()
@@ -216,10 +245,11 @@ def progress_history() -> dict:
     return report.history(_ws())
 
 
-READ_ONLY = (gym_ping, begin_interview, get_interviewer_guide, list_sessions, session_snapshot,
+READ_ONLY = (gym_ping, begin_interview, get_interviewer_guide, list_problems, list_sessions,
+             session_snapshot,
              read_file, list_files, git_status, git_diff, progress_history)
 # These write session files or run builds, but none deletes anything.
-WRITING = (start_session, write_scaffold_file, verify_scaffold, build_and_test, run_benchmark,
+WRITING = (start_from_bank, start_session, write_scaffold_file, verify_scaffold, build_and_test, run_benchmark,
            set_session_status, save_transcript, save_report)
 ALL_TOOLS = READ_ONLY + WRITING
 

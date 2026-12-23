@@ -1,0 +1,4 @@
+{"title": "Callback Without Heap Allocation", "track": "cpp", "difficulty": "hard", "minutes": 50,
+ "followups": ["What does the call cost compared with a virtual function and with std::function?",
+  "How would you make the type copyable, and what would that force on the callables?",
+  "What would you store to avoid one indirection per operation?"]}

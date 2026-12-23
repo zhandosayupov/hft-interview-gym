@@ -1,5 +1,6 @@
 """Local pad (gym/pad.py): candidate-only writes, local-only access, build endpoint."""
 import json
+import shutil
 import threading
 import urllib.error
 import urllib.request
@@ -8,6 +9,8 @@ import pytest
 
 from gym.pad import PadServer
 from gym.workspace import PolicyError
+
+from .conftest import REPO
 
 SOLUTION = "#pragma once\ninline int add(int a, int b) { return a + b; }\n"
 
@@ -60,7 +63,7 @@ def test_page_and_session_view(pad, session_id):
     status, v = call(pad, f"/api/session?id={session_id}")
     assert status == 200
     assert v["problem_md"].startswith("# Sum")
-    assert v["solution_files"] == ["solution/solution.hpp"]
+    assert list(v["files"]) == ["solution/solution.hpp"]
     assert v["test_files"] == ["tests/test_solution.cpp"]
     status, f = call(pad, f"/api/file?session={session_id}&path=tests/test_solution.cpp")
     assert status == 200 and "solution.hpp" in f["content"]
@@ -123,3 +126,53 @@ def test_build_and_test_records_run(pad, ws, session_id):
     assert d["tests_total"] and d["tests_passed"] == d["tests_total"]
     builds = load_state(ws, session_id).builds
     assert builds and builds[-1]["preset"] == "asan" and builds[-1]["ok"] is True
+
+
+# ---- sessions, own tests, voice texts ------------------------------------------------
+def test_save_refuses_to_overwrite_a_foreign_change(pad, ws, session_id):
+    path = "solution/solution.hpp"
+    body = {"session": session_id, "path": path}
+    base = call(pad, f"/api/file?session={session_id}&path={path}")[1]["sha"]
+    status, d = call(pad, "/api/save", {**body, "content": "// a\n", "base": base})
+    assert status == 200
+    (ws.session_dir(session_id) / path).write_bytes(b"// vscode\r\n")
+    assert call(pad, "/api/save", {**body, "content": "// b\n", "base": d["sha"]})[0] == 409
+    assert (ws.session_dir(session_id) / path).read_bytes() == b"// vscode\r\n"
+    crlf = call(pad, f"/api/file?session={session_id}&path={path}")[1]["sha"]
+    assert call(pad, "/api/save", {**body, "content": "// c\n", "base": crlf})[0] == 200
+    assert call(pad, "/api/save", {**body, "content": "// d\n"})[0] == 200  # explicit overwrite
+
+
+def test_new_session_and_own_test(pad, ws):
+    shutil.copytree(REPO / "problems", ws.root / "problems")
+    status, d = call(pad, "/api/problems")
+    assert status == 200 and not any(p["used"] for p in d["problems"])
+    sid = call(pad, "/api/new", {"slug": "spinlock"})[1]["id"]
+    assert call(pad, "/api/new", {"slug": "spinlock"})[0] == 409  # same minute, same name
+    assert call(pad, "/api/new", {"track": "nope"})[0] == 400
+    t = {"session": sid, "name": "mine.cpp", "content": "TEST(A, B) {}"}
+    assert call(pad, "/api/my-test", t) == (200, {"path": "my_tests/mine.cpp"})
+    assert call(pad, "/api/my-test", t)[0] == 409
+    assert call(pad, "/api/my-test", {**t, "name": "../x.cpp"})[0] == 403
+    assert call(pad, "/api/my-test", {**t, "name": "y.cpp", "content": "int x;"})[0] == 400
+    assert "my_tests/mine.cpp" in call(pad, f"/api/session?id={sid}")[1]["files"]
+
+
+def test_own_problem_brief_and_review(pad):
+    body = {"title": "Sum", "problem_md": "# Sum", "tests": {"a.cpp": "TEST(A, B) {}"}}
+    status, d = call(pad, "/api/custom", body)
+    assert status == 200
+    assert call(pad, "/api/custom", {**body, "tests": ["x"]})[0] == 400
+    assert "# Sum" in call(pad, f"/api/brief?session={d['id']}&kind=start")[1]["text"]
+    assert call(pad, f"/api/brief?session={d['id']}&kind=x")[0] == 400
+    assert call(pad, "/api/review", {"session": d["id"], "text": "hello"})[0] == 400
+
+
+def test_huge_and_swap_files_do_not_break_the_session(pad, ws, session_id):
+    sol = ws.session_dir(session_id) / "solution"
+    (sol / "big.hpp").write_text("x" * 300_000)
+    (sol / ".solution.hpp.swp").write_bytes(b"\xff\x00")
+    (sol / "a.out").write_bytes(b"\x7fELF")
+    status, v = call(pad, f"/api/session?id={session_id}")
+    assert status == 200 and list(v["files"]) == ["solution/solution.hpp"]
+    assert call(pad, f"/api/file?session={session_id}&path=solution/big.hpp")[0] == 403

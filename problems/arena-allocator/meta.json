@@ -1,0 +1,4 @@
+{"title": "Arena Allocator", "track": "low-latency", "difficulty": "medium", "minutes": 40,
+ "followups": ["What does reset do about destructors, and what does that mean for the caller?",
+  "How would you pre-fault the memory, and why would you?",
+  "How do you turn this into a std::pmr::memory_resource?"]}

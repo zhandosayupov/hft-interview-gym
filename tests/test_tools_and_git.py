@@ -37,7 +37,7 @@ def test_begin_interview_bundles_guide_and_progress(ws, session_id):
 
 # Fields, verdicts and C++ names that the guide also puts in backticks.
 NOT_TOOLS = {"gym_session", "problem_md", "least_practised_tracks", "scaffold_verified",
-             "changed_since_last_build",
+             "changed_since_last_build", "problem_bank", "done_before", "edge_cases", "my_tests",
              "lean_no_hire", "memory_order", "small_vector", "static_vector"}
 
 
@@ -55,7 +55,7 @@ def test_snapshot(ws, session_id):
     (sol / ".solution.hpp.swp").write_bytes(b"\x00\xff")
     s = tools.session_snapshot()
     assert s["gym_session"] == session_id and s["status"] == "setup"
-    assert s["solution"] == {"solution/solution.hpp": "int add(int a, int b);"}
+    assert s["files"] == {"solution/solution.hpp": "int add(int a, int b);"}
     assert s["changed_since_last_build"] is None and not s["has_real_tests"]
     session.update_state(ws, session_id, lambda st: st.builds.append(
         {"solution_sha": session.solution_digest(ws, session_id)}))
