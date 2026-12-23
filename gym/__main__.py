@@ -77,6 +77,8 @@ def main(argv: list[str] | None = None) -> int:
         x.add_argument("--session", help="session id (default: latest)")
     pv = sub.add_parser("prove", help="maintenance: check the problem bank's tests")
     pv.add_argument("slugs", nargs="*")
+    vt = sub.add_parser("voice-test", help="ping-only MCP server on localhost, to test voice mode")
+    vt.add_argument("--port", type=int, default=8766)
     dr = sub.add_parser("doctor", help="check server, launch commands, config and toolchain")
     dr.add_argument("--skip-build", action="store_true", help="skip the smoke builds")
     ca = sub.add_parser("calls", help="last MCP tool calls that reached the server")
@@ -143,6 +145,9 @@ def _run(ws: Workspace, a: argparse.Namespace) -> int:
         from .server import main as serve
         serve()
         return 0
+    if a.cmd == "voice-test":
+        from .voicetest import run as voice_test
+        return voice_test(a.port)
     if a.cmd == "doctor":
         from .doctor import run
         return run(ws, a.skip_build)
