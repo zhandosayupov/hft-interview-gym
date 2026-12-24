@@ -136,3 +136,13 @@ def test_resolve_latest(ws, session_id):
 def test_resolve_latest_without_sessions(ws):
     with pytest.raises(FileNotFoundError, match="start_session"):
         session.resolve_id(ws, "latest")
+
+
+def test_latest_is_by_time_within_one_minute(ws):
+    """Seen in a rehearsal: switching to 'spinlock' right after 'spsc-queue' kept the old one."""
+    def start(slug, second):
+        now = datetime(2026, 12, 24, 0, 14, second, tzinfo=timezone.utc)
+        return session.create_session(ws, slug, slug, "concurrency", "easy", PROBLEM, now=now).id
+    start("spsc-queue", 1)
+    newer = start("spinlock", 5)
+    assert session.resolve_id(ws, "latest") == newer

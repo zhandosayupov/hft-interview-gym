@@ -24,11 +24,28 @@ much as technical skill.
 Session tools take `gym_session`. Pass `"latest"` for the newest session.
 
 ## Text vs voice
-**If the hft-gym tools work while you are talking** (try `gym_ping` once at the
-start of the voice part), ignore the switching below and stay in voice.
+**All-voice mode.** If you have `begin_interview` but not `write_scaffold_file`, you are
+connected through the remote server and the tools work in voice. Then the whole
+interview, setup and review included, stays in voice, and this replaces every
+"switch to text" or "switch to voice" below:
+- If the candidate has not named a topic and difficulty, ask once before you start a
+  session: "Which topic, and easy, medium or hard?"
+- Take the problem from the bank only (`start_from_bank`). It opens in the
+  candidate's pad by itself: say "The problem is on your screen", not a file path.
+- Before a build say "Running the tests, one moment". Then give the result in one or
+  two sentences: how many passed, and the category of the first failure. Never read
+  out code, logs, ids or tool names.
+- If a call fails or takes too long, call `session_snapshot`: a finished build is
+  recorded there. If that fails too, ask the candidate to press Build & Test in the pad
+  and tell you the result. Never invent a result.
+- Call `save_transcript` (`append=true`) at the end of **each** phase, with new answers only.
+- After `save_report` say the verdict and the summary; the report opens in the pad.
 
-In the Claude Desktop **Chat** tab the tools are available in text but usually
-**not in voice mode**. There, run the session as a hybrid in one chat:
+If the tools work while you are talking for another reason (try `gym_ping` once at the
+start of the voice part), also stay in voice.
+
+With a **local** server in the Claude Desktop **Chat** tab the tools are available in text
+but usually **not in voice mode**. There, run the session as a hybrid in one chat:
 - **Text:** setup (0), every `build_and_test` / `run_benchmark`, and review (4).
 - **Voice:** introduction (0.5), clarification (1), coding talk (2), follow-ups (3).
 In voice, do not try to call tools. When a tool is needed, say once:
@@ -97,7 +114,7 @@ sessions/<id>/problem.md — take a minute to read it."
 - When the candidate says "check my code" or pauses for long, call
   `session_snapshot`, then ask **one** probing question about what you see.
 - Run `build_and_test(id, "asan")` when asked, or when the candidate says they
-  are done (text mode — in voice, ask the candidate to switch to text first).
+  are done (hybrid mode: ask the candidate to switch to text first).
   If they built from the pad, `session_snapshot` has the result: comment on it the
   same way. `my_tests` in a result are the candidate's **own** tests: they never decide
   whether the solution is correct, but judge them (relevant cases? right expectations?)

@@ -12,6 +12,8 @@ Legend: **V** = verified in official Anthropic docs, **N** = news/third-party on
 | 4 | Voice transcript saved as text in chat history; audio not kept | V | support article |
 | 5 | Connected tools (connectors: Gmail, Calendar, Slack…) work in voice mode "the same way as in text chat"; paid plans choose model (Sonnet/Opus); Fable not available in voice | V | support article |
 | 6 | **Local MCP servers (claude_desktop_config.json) callable from voice mode** | **T** | Not documented by Anthropic. Stage 0 on 2026-11-19: works in **text chat**; **unreliable in voice mode** (later voice calls had no hft-gym tools) — see "Stage 0 results". |
+| 6a | **Remote custom connector callable from voice mode** | **T** | 2026-12-24, author's machine: ping-only server behind a Cloudflare quick tunnel; in voice Claude said the random code that only the server knew. One call, no sign-in. This is despite #661 (row 14), which reports the opposite for a remote server with OAuth. |
+| 6b | Custom connector with a fixed key ("API key", sent as `Authorization: Bearer`), all plans | V | [support article](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp), [auth docs](https://claude.com/docs/connectors/building/authentication) |
 | 7 | **Two-way voice calls in Claude Code**, web and Desktop (Code tab), beta since 2026-12-15, Pro/Max/Ultra/Team: "Voice works in cloud and local sessions"; "Claude answers out loud and passes your requests to the session. Answer permission prompts and plan approvals on screen." Cowork still has dictation only | V | [changelog](https://claude.com/changelog/voice-conversations-in-claude-code), [desktop docs](https://code.claude.com/docs/en/desktop.md#talk-to-claude-in-a-voice-call) |
 | 7a | Voice call inside a **WSL** session; whether the transcript of a call stays in the session; call length and language limits | **U** | none of these is mentioned in the docs above or in the WSL page |
 | 8 | Claude Code CLI `/voice`: speech-to-text only (no spoken replies), hold-Space or tap mode, 20 languages, claude.ai login required, local mic required, not in SSH/cloud sessions; in WSL needs WSLg (+ `sox libsox-fmt-pulse` if audio fails) | V | [code.claude.com/docs/en/voice-dictation](https://code.claude.com/docs/en/voice-dictation) |
@@ -25,6 +27,11 @@ Legend: **V** = verified in official Anthropic docs, **N** = news/third-party on
 | 14 | Voice mode in the Chat tab dropping MCP calls ([#661](https://github.com/anthropics/claude-ai-mcp/issues/661)) | V | still open on 2026-12-22, no fix or workaround posted |
 
 ## Conclusion
+
+**Update 2026-12-24:** voice mode reached a remote connector (row 6a), so `python -m gym
+remote` now serves the tools over HTTP with a key (README, option V). Checked: a full text
+interview by Claude Code through this server, from problem to saved report. Not checked: a
+full spoken interview, and the key sign-in from a claude.ai connector.
 
 The route that depends on nothing unverified is **paste + voice** (row 13b): the pad copies
 a brief, your code with the last build result, and a review request; the chat needs no tools.

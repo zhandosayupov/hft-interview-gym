@@ -196,7 +196,10 @@ def list_sessions(ws: Workspace) -> list[SessionState]:
     """Readable sessions, oldest first. One damaged file must not hide the others;
     broken_sessions() reports it."""
     broken = broken_sessions(ws)
-    return [load_state(ws, d.name) for d in _session_dirs(ws) if d.name not in broken]
+    states = [load_state(ws, d.name) for d in _session_dirs(ws) if d.name not in broken]
+    # By time, not by id: ids have minute precision, so two sessions started in the same
+    # minute would sort by title and "latest" could be the older one.
+    return sorted(states, key=lambda s: (str(s.created_at), s.id))
 
 
 def resolve_id(ws: Workspace, session_id: str) -> str:

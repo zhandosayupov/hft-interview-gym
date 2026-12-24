@@ -28,15 +28,54 @@ Open <http://localhost:8765> in the Windows browser.
 4. At the end: *Copy review request* → paste → copy Claude's whole answer back into the pad →
    **Save review**. The scored report opens in the pad and counts in `python -m gym history`.
 
-## Three ways to run the interview
+## Four ways to run the interview
 
 | | Voice | Claude sees your code | Status |
 |---|---|---|---|
+| **V. Voice + remote connector** | yes, start to report | always | The connector call from voice was tested with a ping-only server (2026-12-24); a full spoken interview not yet |
 | **A. Pad + any Claude chat** (above) | yes | when you paste it | Needs only documented features: text and voice can be mixed in one chat. No MCP. |
 | **B. Claude Code voice call** | yes | always | Documented; in a WSL session not yet tested |
 | **C. Desktop Chat + MCP** | talk only, tools in text | in text mode | Tested 2026-11-19 |
 
-All three use the same problems, session files and reports.
+All use the same problems, session files and reports.
+
+### Option V: the whole interview by voice
+
+Voice mode calls **remote** connectors, so the gym gets a temporary public HTTPS address,
+protected by a key. No domain is needed.
+
+1. First Ubuntu window. This starts the pad too, so stop a pad that is already running:
+   ```bash
+   cd ~/projects/hft-interview-gym && .venv/bin/python -m gym remote
+   ```
+2. Second Ubuntu window: a free Cloudflare quick tunnel
+   ([docs](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/)).
+   ```bash
+   ~/cloudflared tunnel --protocol http2 --url http://127.0.0.1:8766
+   ```
+3. Claude → connectors → **+ Add** → **Add custom connector** → the tunnel address plus `/mcp` →
+   **Sign-in method: API key** → paste the key from the first window → **Send as:
+   Authorization: Bearer** ([docs](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)).
+   Name the connector **HFT Gym**.
+4. Open <http://localhost:8765>. In a new Claude chat paste this as text and allow the tools
+   always. Then turn voice on and say what you want, e.g. "an easy low latency problem".
+   ```text
+   Call begin_interview from the HFT Gym connector and follow the guide it returns. If you cannot call it, say "no gym tools" and stop: do not make up an interview.
+   ```
+   Do not skip this message: without the tools Claude makes up its own problem and may even
+   write the solution for you.
+
+The first window prints every call, so you see whether Claude really ran something.
+
+**Address.** A quick tunnel gets a new address on every start, so the connector has to be
+added again. For an address that stays, use a free ngrok account: `ngrok http 8766` always
+uses your one assigned domain ([limits](https://ngrok.com/docs/pricing-limits/free-plan-limits)).
+
+**Security.** Without the key every request is refused. The remote server offers no tool that
+accepts code or tests, and the pad is not reachable through it. Somebody with the key could
+read this folder, start sessions, build your code and write reports. The key is in
+`.gym/remote_key` (not in git); to replace it, stop the server, delete that file and start
+again. Stop the tunnel when you are done.
 
 ### Option B: Claude Code voice call (new, not yet tested here)
 
@@ -242,7 +281,8 @@ Markdown renderer load from cdnjs; offline you get a plain text area.
 | Symptom | Cause / fix |
 |---|---|
 | Chat says the hft-gym tools are unavailable | They are deferred. Ask it to load them with the exact `select:` line printed by `python -m gym instructions`. Check it is a chat **inside the project**, in the **Chat** tab (not Cowork). |
-| Voice mode has no tools | Known Desktop bug ([#661](https://github.com/anthropics/claude-ai-mcp/issues/661)). Use the hybrid flow and the pad. |
+| Voice mode has no tools | Known Desktop bug ([#661](https://github.com/anthropics/claude-ai-mcp/issues/661)). Use option V (remote connector), or the hybrid flow and the pad. |
+| Option V: Claude cannot connect | The first window says `refused: no key` or `wrong key`: enter the key again as `Authorization: Bearer`. Nothing printed at all: wrong or old tunnel address, or `/mcp` is missing. |
 | Anything else, or after an update | `python -m gym doctor` names the broken link. |
 | "a build … is already running" | The pad and Claude share one build directory. Wait for the first build. |
 | `session_id: Field required` | Old server. Session tools take `gym_session` (the chat bridge drops `session_id`). Pull, then fully quit and restart Desktop. |

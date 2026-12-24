@@ -25,8 +25,8 @@ INSTRUCTIONS = (
 )
 
 # Expected failures: surface the message to the model instead of a generic error.
-_EXPECTED = (PermissionError, ValueError, FileNotFoundError, FileExistsError,
-             NotADirectoryError, RuntimeError, TypeError)
+EXPECTED = (PermissionError, ValueError, FileNotFoundError, FileExistsError,
+            NotADirectoryError, RuntimeError, TypeError)
 
 
 def _as_tool(fn):
@@ -37,7 +37,7 @@ def _as_tool(fn):
         try:
             return await anyio.to_thread.run_sync(
                 functools.partial(tools.logged, fn, *args, **kwargs))
-        except _EXPECTED as e:
+        except EXPECTED as e:
             raise ToolError(f"{type(e).__name__}: {e}") from e
     return wrapper
 
@@ -59,9 +59,9 @@ def start_interview(track: str = "", difficulty: str = "medium") -> str:
             "exactly, and stay in the interviewer role until the report is saved.")
 
 
-def build_server():
+def build_server(functions=tools.ALL_TOOLS):
     server = _Server(name="hft-gym", instructions=INSTRUCTIONS)
-    for fn in tools.ALL_TOOLS:
+    for fn in functions:
         server.tool(annotations=_annotations(fn))(_as_tool(fn))
     server.prompt()(start_interview)
     return server
